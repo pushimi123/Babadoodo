@@ -2854,10 +2854,10 @@ const PAPER_ANYTIME_MAX_ASK_EDGE_CENTS = Number(arbExitRule.anytime_max_ask_edge
 
 const PAPER_RULES = {
   // Too many open bets split a small bankroll and leave no cash. Cap them.
-  max_open_positions: 20,
+  max_open_positions: 25,
   // Keep a cash reserve so new good bets can still be placed.
-  max_deployed_pct: 90,
-  max_risk_per_trade_pct: 10,
+  max_deployed_pct: 95,
+  max_risk_per_trade_pct: 12,
   // Strategy: Balanced. The model must beat the ask by 4c and clear 10% EV
   // before a fill counts as a big edge. The earlier bar (10c / 25%) was too
   // strict and left the bot with too few fills to judge.
@@ -3457,7 +3457,7 @@ function paperExecutionFilterHits(input: {
   isLiveMatch: boolean;
   anytimeLane: boolean;
 }) {
-  const volumeFloor = input.isLiveMatch ? 200 : 500;
+  const volumeFloor = input.isLiveMatch ? 200 : 300;
   const spreadCap = input.anytimeLane
     ? PAPER_RULES.momentum_max_spread_cents
     : PAPER_RULES.max_spread_cents;
@@ -11403,7 +11403,7 @@ async function startServer() {
       },
       {
         // The three placement filters must be counted with the live thresholds:
-        // 4c spread (6c on the any-time lane), 500 volume (200 live), and a
+        // 4c spread (6c on the any-time lane), 300 volume (200 live), and a
         // 3-contract ask with a 2-contract bid. A market can hit all three.
         name: 'execution-filters-counted',
         reasons: (() => {
@@ -11417,7 +11417,7 @@ async function startServer() {
           });
           const none = paperExecutionFilterHits({
             spread: 2,
-            volume: 600,
+            volume: 400,
             askSize: 5,
             bidSize: 5,
             isLiveMatch: false,
@@ -11447,7 +11447,7 @@ async function startServer() {
           if (liveFloor.volume) bad.push('live-200-floor-wrong');
           if (anytimeCap.spread) bad.push('anytime-6c-cap-wrong');
           if (all.spread_cap !== PAPER_RULES.max_spread_cents) bad.push('spread-cap-drift');
-          if (all.volume_floor !== 500) bad.push('volume-floor-drift');
+          if (all.volume_floor !== 300) bad.push('volume-floor-drift');
           return bad;
         })(),
         expect: 'accept',
