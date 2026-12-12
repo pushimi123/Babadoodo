@@ -24,14 +24,19 @@ import { cleanPlayerName } from './utils/tennisNames';
 
 type NavSection = 'live' | 'futures' | 'paper' | 'history' | 'directory';
 type TourFilter = 'ALL' | 'Challenger' | 'ITF' | 'ATP' | 'WTA' | 'Team & Exhibition';
+type MatchStateFilter = 'all' | 'in' | 'pre';
+type BoardSort = 'volume' | 'edge' | 'live' | 'expiring';
 
 export default function App() {
   const [navSection, setNavSection] = useState<NavSection>('live');
   const [tourFilter, setTourFilter] = useState<TourFilter>('ALL');
+  const [matchStateFilter, setMatchStateFilter] = useState<MatchStateFilter>('all');
+  const [sortBy, setSortBy] = useState<BoardSort>('volume');
   const [bestBetsOnly, setBestBetsOnly] = useState(false);
   const [alertsPanelOpen, setAlertsPanelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [pollIntervalMs, setPollIntervalMs] = useState<number>(10000);
+  const [sseConnected, setSseConnected] = useState<boolean>(false);
 
   const [openBoard, setOpenBoard] = useState<TennisBoardResponse | null>(null);
   const [analytics, setAnalytics] = useState<TennisAnalyticsResponse | null>(null);
@@ -395,22 +400,52 @@ export default function App() {
     computeMatchPrediction(selectedEvent, false, false, false);
   }, [selectedEvent, computeMatchPrediction]);
 
-  // Fast loop for the paper portfolio only. It never refetches the board or model ledger.
-  // The hosting plan meters requests per day. A one-second loop spent the whole
-  // daily budget on one open tab, so the page reloads every five seconds.
+  // Real-time SSE stream for instant board & paper-bot updates
   useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    let closed = false;
+    const es = new EventSource('/api/kalshi/tennis/stream');
+
+    es.addEventListener('connected', () => {
+      if (!closed) setSseConnected(true);
+    });
+    es.addEventListener('board_updated', () => {
+      if (closed) return;
+      void fetchOpenBoard(true);
+      void fetchLedger();
+    });
+    es.addEventListener('paper_updated', () => {
+      if (closed) return;
+      void fetchPaperPortfolio(true);
+    });
+    es.onerror = () => {
+      if (!closed) setSseConnected(false);
+    };
+
+    return () => {
+      closed = true;
+      setSseConnected(false);
+      es.close();
+    };
+  }, [fetchOpenBoard, fetchLedger, fetchPaperPortfolio]);
+
+  // Fallback loop for paper portfolio when SSE is disconnected.
+  useEffect(() => {
+    if (sseConnected) return;
     const timer = window.setInterval(() => {
       fetchPaperPortfolio(true);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [fetchPaperPortfolio]);
+  }, [sseConnected, fetchPaperPortfolio]);
 
   // Market cadence loop for board, ledger, selected market and predictions.
   useEffect(() => {
     if (pollIntervalMs <= 0) return;
     const timer = window.setInterval(() => {
-      fetchOpenBoard(true);
-      fetchLedger();
+      if (!sseConnected) {
+        fetchOpenBoard(true);
+        fetchLedger();
+      }
       if (selectedTicker) {
         fetchMarketDetail(selectedTicker, selectedSeriesTicker, candleInterval, true);
       }
@@ -426,6 +461,7 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [
     pollIntervalMs,
+    sseConnected,
     selectedTicker,
     selectedSeriesTicker,
     candleInterval,
@@ -530,6 +566,14 @@ export default function App() {
         return false;
       }
 
+      if (navSection === 'live' && matchStateFilter !== 'all') {
+        const isLive =
+          ev.auto_prediction?.match_state === 'in' ||
+          ev.auto_prediction?.in_play_progression === 'In-Play Dynamic';
+        if (matchStateFilter === 'in' && !isLive) return false;
+        if (matchStateFilter === 'pre' && isLive) return false;
+      }
+
       if (!q) return true;
       return (
         ev.title.toLowerCase().includes(q) ||
@@ -552,8 +596,45 @@ export default function App() {
       });
     }
 
+    if (navSection === 'live' || navSection === 'futures') {
+      return [...filtered].sort((a, b) => {
+        if (sortBy === 'edge') {
+          const ea = a.auto_prediction?.best_edge_cents ?? -999;
+          const eb = b.auto_prediction?.best_edge_cents ?? -999;
+          if (eb !== ea) return eb - ea;
+        } else if (sortBy === 'live') {
+          const la =
+            a.auto_prediction?.match_state === 'in' ||
+            a.auto_prediction?.in_play_progression === 'In-Play Dynamic'
+              ? 1
+              : 0;
+          const lb =
+            b.auto_prediction?.match_state === 'in' ||
+            b.auto_prediction?.in_play_progression === 'In-Play Dynamic'
+              ? 1
+              : 0;
+          if (lb !== la) return lb - la;
+        } else if (sortBy === 'expiring') {
+          const ta = a.strike_date ? Date.parse(a.strike_date) : Number.POSITIVE_INFINITY;
+          const tb = b.strike_date ? Date.parse(b.strike_date) : Number.POSITIVE_INFINITY;
+          if (ta !== tb) return ta - tb;
+        }
+        if (b.total_volume_24h !== a.total_volume_24h) return b.total_volume_24h - a.total_volume_24h;
+        return b.total_open_interest - a.total_open_interest;
+      });
+    }
+
     return filtered;
-  }, [openBoard, navSection, tourFilter, bestBetsOnly, bestBetByEvent, searchQuery]);
+  }, [
+    openBoard,
+    navSection,
+    tourFilter,
+    matchStateFilter,
+    sortBy,
+    bestBetsOnly,
+    bestBetByEvent,
+    searchQuery,
+  ]);
 
   const filteredSeries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -723,7 +804,7 @@ export default function App() {
               <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
                 <span>
-                  Paper 1s
+                  {sseConnected ? 'Live SSE' : 'Paper 5s'}
                   {pollIntervalMs > 0 ? ` · Markets ${pollIntervalMs / 1000}s` : ' · Markets paused'}
                 </span>
               </span>
@@ -925,7 +1006,44 @@ export default function App() {
                     ({allBestBets.length})
                   </span>
                 </button>
+
+                <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+                  {(
+                    [
+                      { id: 'all', label: 'All States' },
+                      { id: 'in', label: 'In-Play' },
+                      { id: 'pre', label: 'Pre-Match' },
+                    ] as Array<{ id: MatchStateFilter; label: string }>
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setMatchStateFilter(st.id)}
+                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        matchStateFilter === st.id
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
               </>
+            )}
+
+            {(navSection === 'live' || navSection === 'futures') && (
+              <select
+                aria-label="Sort markets"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as BoardSort)}
+                className="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-emerald-700 cursor-pointer"
+              >
+                <option value="volume">Sort: 24h Volume</option>
+                <option value="edge">Sort: Best Edge</option>
+                <option value="live">Sort: Live First</option>
+                <option value="expiring">Sort: Starting Soon</option>
+              </select>
             )}
           </div>
 
@@ -1016,6 +1134,29 @@ export default function App() {
           </div>
         )}
 
+        {!boardError &&
+          openBoard?.summary?.series_fetch_failed &&
+          openBoard.summary.series_fetch_failed.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center justify-between gap-4 text-xs text-amber-900">
+              <span>
+                Partial board warning: {openBoard.summary.series_fetch_failed.length} Kalshi series
+                rate-limited or failed on last scan (
+                {openBoard.summary.series_fetch_failed
+                  .slice(0, 4)
+                  .map((f) => f.series_ticker)
+                  .join(', ')}
+                {openBoard.summary.series_fetch_failed.length > 4 ? '…' : ''}).
+              </span>
+              <button
+                type="button"
+                onClick={handleManualSync}
+                className="px-2.5 py-1 font-semibold bg-white border border-amber-300 rounded-md hover:bg-amber-100 transition-colors shrink-0 cursor-pointer"
+              >
+                Rescan
+              </button>
+            </div>
+          )}
+
         {navSection === 'directory' ? (
           <SeriesDirectory
             series={filteredSeries}
@@ -1047,6 +1188,7 @@ export default function App() {
                   onToggleBot={() => void handleTogglePaperBot()}
                   onRunTick={() => void handleRunPaperTick()}
                   onResetPortfolio={() => void handleResetPaperPortfolio()}
+                  onRestoreBackup={applyPaperPayload}
                 />
               ) : navSection === 'history' ? (
                 <HistoryAnalyticsView

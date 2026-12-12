@@ -291,6 +291,8 @@ export interface TennisBoardResponse {
     total_volume_24h: number;
     total_open_interest: number;
     active_series_count: number;
+    series_scanned?: number;
+    series_fetch_failed?: Array<{ series_ticker: string; error: string }>;
   };
   learning_summary?: {
     graded_count: number;

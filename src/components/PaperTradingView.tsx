@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   TrendingDown,
   TrendingUp,
+  Upload,
 } from 'lucide-react';
 import type {
   PaperPortfolioResponse,
@@ -34,6 +35,7 @@ interface PaperTradingViewProps {
   onToggleBot: () => void;
   onRunTick: () => void;
   onResetPortfolio: () => void;
+  onRestoreBackup?: (payload: PaperPortfolioResponse) => void;
 }
 
 type PortfolioTab = 'all' | 'open' | 'closed';
@@ -118,6 +120,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
   onToggleBot,
   onRunTick,
   onResetPortfolio,
+  onRestoreBackup,
 }) => {
   const [activeTab, setActiveTab] = useState<PortfolioTab>('all');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -125,6 +128,8 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [tourFilter, setTourFilter] = useState<string>('ALL');
   const [expandedClosedId, setExpandedClosedId] = useState<string | null>(null);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const equityChart = useMemo(() => {
     const pts = portfolio?.equity_curve || [];
@@ -272,6 +277,29 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleImportBackup = async (file: File) => {
+    setBackupMsg(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch('/api/kalshi/tennis/backup/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || `Restore failed (${res.status})`);
+      }
+      if (json.paper_portfolio && onRestoreBackup) {
+        onRestoreBackup(json.paper_portfolio as PaperPortfolioResponse);
+      }
+      setBackupMsg('Snapshot restored.');
+    } catch (err) {
+      setBackupMsg(err instanceof Error ? err.message : 'Invalid snapshot file');
+    }
+  };
+
   if (loading && !portfolio) {
     return (
       <div className="space-y-4">
@@ -368,6 +396,39 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 ${actionPending ? 'animate-spin' : ''}`} />
             <span>Scan & Trade Now</span>
           </button>
+
+          <a
+            href="/api/kalshi/tennis/backup"
+            download
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Backup JSON</span>
+          </a>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleImportBackup(f);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            disabled={actionPending}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Restore JSON</span>
+          </button>
+          {backupMsg && (
+            <span className="text-[11px] font-medium text-emerald-700">{backupMsg}</span>
+          )}
 
           {!confirmReset ? (
             <button

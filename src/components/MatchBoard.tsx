@@ -44,6 +44,7 @@ export const MatchBoard: React.FC<MatchBoardProps> = ({
 }) => {
   const prevPricesRef = useRef<Map<string, number>>(new Map());
   const [flashMap, setFlashMap] = useState<Record<string, 'up' | 'down'>>({});
+  const [expandedEvents, setExpandedEvents] = useState<Record<string, boolean>>({});
 
   const bestBetByEvent = useMemo(
     () => new Map(bestBets.map((b) => [b.eventTicker, b])),
@@ -402,7 +403,10 @@ export const MatchBoard: React.FC<MatchBoardProps> = ({
                 <span className="text-right">24h Vol</span>
               </div>
 
-              {ev.markets.map((m) => {
+              {(ev.markets.length > 8 && !expandedEvents[ev.event_ticker]
+                ? ev.markets.slice(0, 8)
+                : ev.markets
+              ).map((m) => {
                 const isSelected = selectedTicker === m.ticker;
                 const prob = m.last_price ?? m.yes_bid ?? 0;
                 const delta = m.price_delta;
@@ -506,6 +510,22 @@ export const MatchBoard: React.FC<MatchBoardProps> = ({
                   </button>
                 );
               })}
+              {ev.markets.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedEvents((prev) => ({
+                      ...prev,
+                      [ev.event_ticker]: !prev[ev.event_ticker],
+                    }))
+                  }
+                  className="w-full px-3.5 py-2 text-xs font-medium text-emerald-800 bg-slate-50 hover:bg-slate-100 transition-colors text-center cursor-pointer"
+                >
+                  {expandedEvents[ev.event_ticker]
+                    ? `Collapse to top 8 of ${ev.markets.length} contracts`
+                    : `Show all ${ev.markets.length} contracts (+${ev.markets.length - 8} more)`}
+                </button>
+              )}
             </div>
           </section>
           );

@@ -25,6 +25,16 @@ import scoredFlagMap from './fixtures/scored-flags-1211.json';
 // A snapshot of the same fixtures the offline yardstick reads.
 import scoredJoinIndex from './fixtures/scored-join-index-1211.json';
 import { computeLiveScoredScore } from './shared/live-scored-score';
+import {
+  CORE_FUTURES_SERIES,
+  CORE_MATCH_SERIES,
+  CORE_SETTLED_SERIES,
+  classifySeries,
+  futuresSeriesToRefresh,
+  isMoneylineSeriesTicker,
+  type TourGroup,
+} from './shared/tennis-series';
+export { futuresSeriesToRefresh, isMoneylineSeriesTicker };
 
 // Injected by worker/build.mjs. They let /api/health and the entry check prove
 // which source the live bundle runs. Under tsx the typeof guard is safe and
@@ -65,119 +75,6 @@ const MARKET_HISTORY_CADENCE_MS = 4.5 * 60_000;
 // event is kept here, so the curve accumulates data for all matches.
 const MATCH_ODDS_CACHE_PATH = path.resolve(DATA_DIR, 'match_odds_cache.json');
 const STARTING_PAPER_BANKROLL_CENTS = 1000;
-
-const CORE_MATCH_SERIES = [
-  'KXATPMATCH',
-  'KXWTAMATCH',
-  'KXATPCHALLENGERMATCH',
-  'KXWTACHALLENGERMATCH',
-  'KXCHALLENGERMATCH',
-  'KXITFMATCH',
-  'KXITFWMATCH',
-  'KXWTTTEAMMATCH',
-  'KXATPDOUBLES',
-  'KXWTADOUBLES',
-  'KXATPSETWINNER',
-  'KXWTASETWINNER',
-  'KXEXHIBITIONMEN',
-  'KXEXHIBITIONWOMEN',
-  // Head-to-head series the first hardcoded list missed. A live /series sweep
-  // found these with open, quoted two-way markets, so discovery must not be
-  // limited to the ATP/WTA/ITF singles tickers.
-  'KXATPCHALLENGERDOUBLES',
-  'KXITFDOUBLES',
-  'KXITFWDOUBLES',
-  'KXDAVISCUPMATCH',
-  'KXUNITEDCUPMATCH',
-  'KXLAVERCUPMATCH',
-  'KXLAVERCUPDOUBLESMATCH',
-  'KXMIXEDDOUBLESMATCH',
-  'KXSIXKINGSMATCH',
-  'KXSIXKINGSSLAMMATCH',
-  'KXTENNISEXHIBITION',
-  'KXATPCHALLENGERSETWINNER',
-  'KXWTACHALLENGERSETWINNER',
-  'KXDAVISCUPSETWINNER',
-];
-
-const CORE_FUTURES_SERIES = [
-  'KXATPNOVAK25',
-  'KXATPT5RANK',
-  'KXAOMENSINGLES',
-  'KXAOWOMEN',
-  'KXFOMENSINGLES',
-  'KXFOWOMEN',
-  'KXWMENSINGLES',
-  'KXWIMWOMEN',
-  'KXUSOMENSINGLES',
-  'KXUSOWOMENSINGLES',
-  'KXATPGRANDSLAMFIELD',
-  'KXGRANDSLAM',
-  'KXATP',
-  'KXWTA',
-  'KXATPWTA',
-  'KXATPGRANDSLAM',
-  'KXWTAGRANDSLAM',
-  'KXATP1RANK',
-  'KXWTA1RANK',
-  'KXATPRETIRE',
-  'KXATPCOMPETE',
-  'KXWTACOMPETE',
-  'KXWTATOURNWIN',
-  'KXPLAYERDEAL',
-  'KXSINNERFINISH',
-];
-
-// A head-to-head moneyline series trades one price per player: "who wins". A
-// set, game, total, spread or season-long series prices something the match
-// model does not rate, so the gate must never treat it as a match candidate.
-// Discovery below reads this filter, so a new ATP/WTA/ITF series is scanned on
-// the next board build and a set-winner series stays out on its own.
-const TENNIS_MONEYLINE_TOKEN_RE =
-  /ATP|WTA|ITF|CHALLENGER|DAVIS|LAVER|SIXKINGS|UNITEDCUP|WTT|TENNISEXHIBITION|EXHIBITION|MIXEDDOUBLES/;
-// "MATCH" or "EXHIBITION" only. A bare "DOUBLES" ticker can be the season
-// doubles champion future (KXMIXEDDOUBLES), which is not a match market.
-const HEAD_TO_HEAD_TOKEN_RE = /MATCH|EXHIBITION/;
-const NOT_MONEYLINE_TOKEN_RE =
-  /SETWINNER|SETSWEEP|GWINNER|GAMEWINNER|GAMETOTAL|GAMESPREAD|TOTALSETS|ANYSET|TIEBREAK|EXACTMATCH|EXACTSETS|ADVANCE|ACES|RANK|WINNER/;
-
-export function isMoneylineSeriesTicker(ticker: string): boolean {
-  const t = ticker.toUpperCase();
-  if (!HEAD_TO_HEAD_TOKEN_RE.test(t)) return false;
-  if (!TENNIS_MONEYLINE_TOKEN_RE.test(t)) return false;
-  return !NOT_MONEYLINE_TOKEN_RE.test(t);
-}
-
-// The futures series a build should read: the one refreshed longest ago, or
-// never refreshed. One series per build keeps futures on the board, and a full
-// pass of the list costs one subrequest per build instead of twelve in one
-// build the platform will refuse.
-export function futuresSeriesToRefresh(refreshedAt: Record<string, string>): string {
-  let best = CORE_FUTURES_SERIES[0];
-  let bestTs = Number.POSITIVE_INFINITY;
-  for (const ticker of CORE_FUTURES_SERIES) {
-    const parsed = Date.parse(refreshedAt[ticker] ?? '');
-    const ts = Number.isFinite(parsed) ? parsed : 0;
-    if (ts < bestTs) {
-      bestTs = ts;
-      best = ticker;
-    }
-  }
-  return best;
-}
-
-const CORE_SETTLED_SERIES = [
-  'KXATPMATCH',
-  'KXWTAMATCH',
-  'KXATPCHALLENGERMATCH',
-  'KXWTACHALLENGERMATCH',
-  'KXCHALLENGERMATCH',
-  'KXITFMATCH',
-  'KXITFWMATCH',
-  'KXWTTTEAMMATCH',
-  'KXEXHIBITIONMEN',
-  'KXEXHIBITIONWOMEN',
-];
 
 interface CacheEntry<T> {
   data: T;
@@ -254,52 +151,6 @@ function toNumber(val: unknown): number {
 
 function sigmoid(z: number): number {
   return 1 / (1 + Math.exp(-Math.max(-12, Math.min(12, z))));
-}
-
-type TourGroup =
-  | 'ATP'
-  | 'WTA'
-  | 'Challenger'
-  | 'ITF'
-  | 'Team & Exhibition'
-  | 'Grand Slam & Futures'
-  | 'Other';
-
-function classifySeries(ticker: string, title: string, frequency: string): {
-  tour_group: TourGroup;
-  is_match_series: boolean;
-} {
-  const upper = `${ticker} ${title}`.toUpperCase();
-  let tour_group: TourGroup = 'Other';
-  const is_match_series =
-    /MATCH|DOUBLES|SETWINNER|GAMEWINNER|GAMETOTAL|GAMESPREAD|EXACTSETS|TIEBREAK|ADVANCE|GWINNER/.test(
-      ticker.toUpperCase()
-    );
-
-  if (/CHALLENGER/.test(upper)) {
-    tour_group = 'Challenger';
-  } else if (/ITF/.test(upper)) {
-    tour_group = 'ITF';
-  } else if (/WTT|LAVER|SIX\s*KINGS|EXHIBITION|BATTLE\s*OF\s*SEXES|TEAM\s*TENNIS/.test(upper)) {
-    tour_group = 'Team & Exhibition';
-  } else if (
-    /WIMBLEDON|FRENCH\s*OPEN|US\s*OPEN|AUSTRALIAN\s*OPEN|GRAND\s*SLAM|NOVAK|DJOKOVIC|RANK|NEXT\s*GEN|TOURNAMENT\s*WINNER|CHAMPION/.test(
-      upper
-    ) ||
-    (!is_match_series &&
-      /RETIRE|COMPETE|TOURNWIN|DEAL|FINISH|SEMI|QUARTER|STAGE|ROUND|FINALS|COACH|SERENA|ALCARAZ|SINNER|FONSECA/.test(
-        upper
-      )) ||
-    frequency === 'annual'
-  ) {
-    tour_group = 'Grand Slam & Futures';
-  } else if (/WTA/.test(upper) || /WOMEN/.test(upper)) {
-    tour_group = 'WTA';
-  } else if (/ATP|DAVIS\s*CUP|MEN/.test(upper)) {
-    tour_group = 'ATP';
-  }
-
-  return { tour_group, is_match_series };
 }
 
 // Outbound fetch count since the open board build started. The deployed Worker
@@ -2604,12 +2455,14 @@ function recalibrateWeightsFromGraded(records: TrackedPredictionRecord[]): Weigh
 
 function calibrateTemperature(weights: WeightState, records: TrackedPredictionRecord[]): number {
   const graded = records.filter((r) => (r.status === 'right' || r.status === 'wrong') && r.actual_winner);
-  if (graded.length < 20) return weights.temperature || 1;
-  let bestT = weights.temperature || 1;
+  const scoredGraded = graded.filter((r) => r.scored === true);
+  const sample = scoredGraded.length >= 20 ? scoredGraded : graded;
+  if (sample.length < 20) return Math.max(0.85, Math.min(1.15, weights.temperature || 1));
+  let bestT = 1.0;
   let bestBrier = Infinity;
-  for (let t = 0.6; t <= 2.0; t += 0.05) {
+  for (let t = 0.85; t <= 1.1501; t += 0.05) {
     let brier = 0;
-    for (const rec of graded) {
+    for (const rec of sample) {
       const kP = Math.max(0.02, Math.min(0.98, (rec.kalshi_prob_a || 50) / 100));
       const repairedLogit = Math.max(-2.1, Math.min(2.1, Math.log(kP / (1 - kP)) * 0.55));
       const f: FeatureVector6 = [
@@ -2724,10 +2577,12 @@ function loadLedger(): PersistedLedger {
           return migrated;
         }
 
+        const dedupedRecords = markLaterDuplicateRowsUnscored(cleanedRecords);
+        const calibratedTemp = calibrateTemperature(parsed.weights, dedupedRecords);
         return {
           ...parsed,
-          weights: { ...parsed.weights, temperature: parsed.weights.temperature ?? 1 },
-          records: markLaterDuplicateRowsUnscored(cleanedRecords),
+          weights: { ...parsed.weights, temperature: calibratedTemp },
+          records: dedupedRecords,
         };
       }
     }
@@ -2964,11 +2819,12 @@ const PAPER_BAND_EDGE_CAP = {
 // (11.1%), against 141-146 (49.1%) for singles. A market without model support
 // is not a model pick, so every lane skips it. The holdout reverted this gate on
 // 10 Dec when the sample was one fill; it was retested on 11 Dec with 9.
-const PAPER_UNSUPPORTED_MARKET_RE = /DOUBLES/;
+const PAPER_UNSUPPORTED_MARKET_RE = /DOUBLES|SETWINNER/;
 function paperMarketSupportIssue(seriesTicker: string | null | undefined): string | null {
-  return PAPER_UNSUPPORTED_MARKET_RE.test(String(seriesTicker || '').toUpperCase())
-    ? 'doubles-no-model-row'
-    : null;
+  const upper = String(seriesTicker || '').toUpperCase();
+  if (/DOUBLES/.test(upper)) return 'doubles-no-model-row';
+  if (/SETWINNER/.test(upper)) return 'setwinner-no-model-row';
+  return null;
 }
 // The split that chose the rule reads the baseline gate at this floor.
 const PAPER_SPLIT_BASE_FLOOR_CENTS = Number(arbExitRule.split_base_floor_cents ?? 40);
@@ -3058,7 +2914,7 @@ const PAPER_RULES = {
   // A maker position rests an Ask Sell at fair-1c. After this long unfilled it
   // sells at the Bid, so a resting order cannot strand a position.
   arb_maker_exit_timeout_ms: 20 * 60 * 1000,
-  anytime_enabled: true,
+  anytime_enabled: ((globalThis as any)?.process?.env?.PAPER_ANYTIME_ENABLED ?? '') === '1',
   // The live near-certain-win trigger has zero recorded bets. The replay cannot
   // price it, so it stays off until the record can show it pays.
   anytime_live_win_enabled: false,
@@ -3093,16 +2949,14 @@ const PAPER_RULES = {
   momentum_max_risk_per_trade_pct: 8,
   // Any profitable bet can re-enter a closed event after this wait.
   reentry_cooldown_ms: 2 * 60 * 1000,
-  // The buy-now lane needs two cents of net profit per contract after the
-  // taker fee (Balanced keeps a buffer for model error). It applies no price
-  // band, edge floor, edge cap or fair floor.
+  // The buy-now lane needs two cents of net profit per contract after fees
+  // while respecting the shared 40-85c price floor, 68% confidence floor, and
+  // non-Challenger guardrail.
   instant_min_net_ev_cents: 2,
-  // Favourite lane. The recorded 75-100c favourites won 22 of 22 (+282c,
-  // +12.7% ROI) and the 55-85c book made +16.7% over 42 fills. The price needs
-  // no model edge, so this lane reads no edge or EV floor. It buys the Ask
-  // now, holds to the result, and starts at one contract per bet.
+  // Favourite lane: pre-match 75-85c non-Challenger favorites with non-negative
+  // model edge, held to settlement (85-92c lost -266c in backtests).
   favorite_lane_enabled: true,
-  favorite_price_range_cents: [75, 92] as [number, number],
+  favorite_price_range_cents: [75, 85] as [number, number],
   favorite_max_spread_cents: 3,
   favorite_max_edge_cents: 8,
   favorite_min_fair_prob: 75,
@@ -3149,6 +3003,26 @@ function paperDeployCapCents(cashCents: number, openCostCents: number): number {
 // the Ask and holds to the result. The cap on the edge stops a stale quote
 // from looking like a bargain. The tick, the scan and the self-test all call
 // this one function, so a lane change cannot drift between them.
+export function paperCanUseMakerAtBid(input: {
+  isLiveMatch: boolean;
+  bidCents: number | null;
+  askCents: number | null;
+  bidSize: number;
+  maxSpreadCents?: number;
+}): boolean {
+  if (input.isLiveMatch) return false;
+  if (input.bidCents === null || input.askCents === null || input.bidCents <= 0) return false;
+  const spread = input.askCents - input.bidCents;
+  const maxSpread = input.maxSpreadCents ?? PAPER_RULES.max_spread_cents;
+  return (
+    input.bidCents >= PAPER_RULES.min_entry_price_cents &&
+    input.bidCents <= PAPER_RULES.arb_price_range_cents[1] &&
+    spread >= 1 &&
+    spread <= maxSpread &&
+    input.bidSize >= 2
+  );
+}
+
 export function paperFavoriteEntryIssues(input: {
   askCents: number;
   fairProb: number;
@@ -3159,6 +3033,7 @@ export function paperFavoriteEntryIssues(input: {
   // The model's own match state. It is the second guard: the live flag is built
   // from the same row, and a row can lose its live markers while the match runs.
   matchState?: string | null;
+  tourGroup?: string | null;
 }): string[] {
   const reasons: string[] = [];
   if (!PAPER_RULES.favorite_lane_enabled) {
@@ -3176,6 +3051,9 @@ export function paperFavoriteEntryIssues(input: {
     reasons.push('favorite-in-play');
   }
   if (state === 'post') reasons.push('favorite-match-over');
+  if (input.tourGroup === 'Challenger') {
+    reasons.push('favorite-challenger-blocked');
+  }
   const [lo, hi] = PAPER_RULES.favorite_price_range_cents;
   if (input.askCents < lo || input.askCents > hi) {
     reasons.push(`favorite-price-${input.askCents}-outside-${lo}-${hi}`);
@@ -3185,6 +3063,9 @@ export function paperFavoriteEntryIssues(input: {
   }
   if (input.fairProb < PAPER_RULES.favorite_min_fair_prob) {
     reasons.push(`favorite-fair-${input.fairProb}-below-${PAPER_RULES.favorite_min_fair_prob}`);
+  }
+  if (input.edgeCents < 0) {
+    reasons.push('favorite-negative-edge');
   }
   if (input.edgeCents > PAPER_RULES.favorite_max_edge_cents) {
     reasons.push(`favorite-edge-above-${PAPER_RULES.favorite_max_edge_cents}`);
@@ -3223,14 +3104,13 @@ function paperEntryFilterIssues(input: {
   // Cross-feed arbitrage lane. It shares the value checks, but it uses its own
   // price band (see arb_price_range_cents).
   isArbLane?: boolean;
-  // The instant lane buys at the ask now. It keeps the model-support check and
-  // the caller's positive-EV test, but no price band, edge floor, edge cap,
-  // confidence floor or physical-profile rule applies.
+  // Instant lane executes at 40-85c with 2c+ net EV, non-Challenger, and
+  // enforces the shared 40-85c floor, 68% confidence floor, and edge caps.
   isInstantLane?: boolean;
-  // The favourite lane buys a 75-92c side and holds to the result. The call
-  // site proves the band, spread, fair and stale-quote cap; no pricing rule
-  // below applies.
+  // Favourite lane buys a 75-85c non-negative EV favorite and holds to result.
   isFavoriteLane?: boolean;
+  // Resting Maker limit order at the Bid (0% fee); relaxes taker-only edge bars.
+  isMaker?: boolean;
   tourGroup: string;
   topAngle?: string | null;
   // The event's series. A series the model does not cover is rejected on every
@@ -3240,17 +3120,40 @@ function paperEntryFilterIssues(input: {
   const reasons: string[] = [];
   const supportIssue = paperMarketSupportIssue(input.seriesTicker);
   if (supportIssue) reasons.push(supportIssue);
-  // Favourite lane: a high price needs no model edge. The caller has already
-  // proved the band, spread, fair and stale-quote cap.
+  // Favourite lane: caller has already proved band, spread, fair, tour and edge.
   if (input.isFavoriteLane) return reasons;
-  // Buy-now lane: the caller has already proved a positive net edge over the
-  // ask after the taker fee. Every pricing rule below is skipped on purpose.
-  if (input.isInstantLane) return reasons;
-  // The any-time-profit lane is a live win or a live surge. It skips every
-  // pricing rule below, because the price edge is not why it is taken. The
-  // call site must prove the trigger, the positive edge over the bid and the
-  // spread before it sets this flag.
+  // The any-time-profit lane is a live surge trigger.
   if (input.isAnytimeProfit) return reasons;
+
+  const priceBand = PAPER_RULES.arb_price_range_cents;
+  const priceFloor = PAPER_RULES.min_entry_price_cents;
+  const minPickConfidence = paperMinPickConfidencePct();
+
+  if (input.isInstantLane) {
+    if (input.tourGroup === 'Challenger') {
+      reasons.push('instant-challenger-blocked');
+    }
+    if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
+      reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
+    }
+    if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
+      reasons.push(`edge-above-${PAPER_RULES.max_model_edge_cents}`);
+    }
+    if (
+      input.entryPriceCents < PAPER_BAND_EDGE_CAP.below_price_cents &&
+      input.edgeCents > PAPER_BAND_EDGE_CAP.max_edge_cents
+    ) {
+      reasons.push(`edge-above-band-cap-${PAPER_BAND_EDGE_CAP.max_edge_cents}`);
+    }
+    if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
+      reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
+    }
+    if (input.fairProb < minPickConfidence) {
+      reasons.push(`confidence-${input.fairProb}-below-${minPickConfidence}`);
+    }
+    return reasons;
+  }
+
   // The replay shows the value lane loses under every supported setting. The
   // arbitrage lane is the one exception, and only in its profitable band.
   if (!PAPER_RULES.value_lane_enabled && !(input.isArbLane && PAPER_RULES.arb_lane_enabled)) {
@@ -3262,9 +3165,7 @@ function paperEntryFilterIssues(input: {
   if (paperTopAngleIsPhysicalProfileOnly({ top_angle: input.topAngle ?? null })) {
     reasons.push('physical-profile-only');
   }
-  // The old big-edge/marginal ROI bar is gone for a plain value fill: the gate
-  // below is stricter on price and fair, and the 5c ITF / 7.5c non-ITF edge
-  // floor is the edge rule. Momentum entries keep the bar because they lost.
+  // Momentum entries keep the historical bar because raw momentum lost.
   if (
     input.isMomentumEntry &&
     !input.isBigEdge &&
@@ -3273,60 +3174,42 @@ function paperEntryFilterIssues(input: {
   ) {
     reasons.push('no-edge-path');
   }
-  // Every lane reads the same gate band and the same shared floor. The value
-  // lane's old 30-60c band would let a fill under the current floor through,
-  // so the band is the arb band for every lane.
-  const priceBand = PAPER_RULES.arb_price_range_cents;
-  const priceFloor = PAPER_RULES.min_entry_price_cents;
   if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
     reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
   }
-  // The model edge is ITF-only on the closed book. All 8 non-ITF arb fills
-  // lost (0-8, -336c), and the 4 that reached this filter lost 196c (1-3) in
-  // both time halves. The value lane is flat on other tours, so this gate is
-  // arb-only until a non-ITF arb fill wins.
   if (input.isArbLane && input.tourGroup !== 'ITF') {
     reasons.push('arb-non-itf-only');
   }
-  // One cap for every lane. A wider gap between the model and the price is
-  // model error: the model scores below the market's own favourite.
   if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
     reasons.push(`edge-above-${PAPER_RULES.max_model_edge_cents}`);
   }
-  // Inside the band under 50c the gap must be small. This is the one condition
-  // the split kept: it holds on both halves and leaves the profitable 40-44c
-  // picks open.
   if (
     input.entryPriceCents < PAPER_BAND_EDGE_CAP.below_price_cents &&
     input.edgeCents > PAPER_BAND_EDGE_CAP.max_edge_cents
   ) {
     reasons.push(`edge-above-band-cap-${PAPER_BAND_EDGE_CAP.max_edge_cents}`);
   }
-  // The margin is 0 at the 40c floor: it did not win more settled matches. The
-  // check stays so a future rule file can raise it without new code.
   if (input.fairProb - input.entryPriceCents < PAPER_RULES.min_entry_margin_cents) {
     reasons.push(`margin-below-${PAPER_RULES.min_entry_margin_cents}`);
   }
   if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
     reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
   }
-  // Confidence gate for a plain value pick. On the joined settled set the
-  // 60-67.9c fair band wins 59% where the 68c-and-up band wins 86%. The arb
-  // lane is a cross-feed price gap, not a model pick, and the momentum and
-  // any-time lanes have their own triggers, so this gate does not touch them.
-  const minPickConfidence = paperMinPickConfidencePct();
   if (!input.isArbLane && !input.isMomentumEntry && input.fairProb < minPickConfidence) {
     reasons.push(`confidence-${input.fairProb}-below-${minPickConfidence}`);
   }
-  if (input.isMarginal && input.edgeCents < 5) reasons.push('marginal-edge-below-5');
-  // The lane edge floor applies to every plain fill, not only a marginal one.
-  // Without it the filter accepted a 0c and a -3c ITF fill.
-  if (input.tourGroup === 'ITF' && input.edgeCents < 5) reasons.push('itf-edge-below-5');
-  // A non-ITF entry must still clear the arb eligibility floor. The old 14c
-  // floor now contradicts the 10c model-edge cap: a bigger gap is model error,
-  // not confidence, so the floor follows the eligibility threshold.
-  if (input.tourGroup !== 'ITF' && input.edgeCents < PAPER_ARB_MIN_EDGE_CENTS) {
-    reasons.push(`non-itf-edge-below-${PAPER_ARB_MIN_EDGE_CENTS}`);
+  if (input.isMaker && !input.isArbLane && !input.isMomentumEntry) {
+    if (input.tourGroup === 'Challenger' && input.edgeCents < 2) {
+      reasons.push('challenger-maker-edge-below-2');
+    } else if (input.tourGroup !== 'Challenger' && input.edgeCents < 1) {
+      reasons.push('maker-edge-below-1');
+    }
+  } else {
+    if (input.isMarginal && input.edgeCents < 5) reasons.push('marginal-edge-below-5');
+    if (input.tourGroup === 'ITF' && input.edgeCents < 5) reasons.push('itf-edge-below-5');
+    if (input.tourGroup !== 'ITF' && input.edgeCents < PAPER_ARB_MIN_EDGE_CENTS) {
+      reasons.push(`non-itf-edge-below-${PAPER_ARB_MIN_EDGE_CENTS}`);
+    }
   }
   return reasons;
 }
@@ -3484,22 +3367,25 @@ function paperTopAngleIsPhysicalProfileOnly(
 // recorded momentum bets paid, the live-win trigger has no record. Every entry
 // path and the self-test call this one function so the tuned floors cannot
 // drift apart.
-function paperAnytimeLaneIssues(input: {
-  bid: number;
-  fairProb: number;
-  askEdgeCents: number;
-  spread: number;
-  askDepth: number;
-  momentumGain: number;
-  surgeActive: boolean;
-  surgeUrgency: 'Imminent' | 'Accelerating' | 'Watch' | null;
-  surgeDetectedAt?: string | null;
-  isLiveMatch: boolean;
-  tourGroup: string;
-  seriesTicker?: string | null;
-}): string[] {
+function paperAnytimeLaneIssues(
+  input: {
+    bid: number;
+    fairProb: number;
+    askEdgeCents: number;
+    spread: number;
+    askDepth: number;
+    momentumGain: number;
+    surgeActive: boolean;
+    surgeUrgency: 'Imminent' | 'Accelerating' | 'Watch' | null;
+    surgeDetectedAt?: string | null;
+    isLiveMatch: boolean;
+    tourGroup: string;
+    seriesTicker?: string | null;
+  },
+  options: { allowDisabled?: boolean } = {}
+): string[] {
   const reasons: string[] = [];
-  if (!PAPER_RULES.anytime_enabled) return ['anytime-lane-disabled'];
+  if (!PAPER_RULES.anytime_enabled && !options.allowDisabled) return ['anytime-lane-disabled'];
   const supportIssue = paperMarketSupportIssue(input.seriesTicker);
   if (supportIssue) reasons.push(supportIssue);
 
@@ -3704,7 +3590,7 @@ function paperFilterLadderCount(
 // or exit-band threshold is touched by it.
 function paperFastFeedVetoEnabled(): boolean {
   const env = (globalThis as any)?.process?.env ?? {};
-  return env.FAST_FEED_VETO_IN_PLAY === '1';
+  return env.FAST_FEED_VETO_IN_PLAY !== '0';
 }
 
 // The feed writes "Last F." and the board writes full names, so use the shared
@@ -4639,14 +4525,21 @@ function buildPaperPortfolioResponse(_compact = false, includeHistory = true) {
   };
 }
 
-function paperMatchIsLive(ev: ReturnType<typeof normalizeEvent>): boolean {
-  const ap = ev.auto_prediction;
+function paperPredictionIsInPlay(
+  ap:
+    | Pick<AutoEventPrediction, 'match_state' | 'live_score' | 'in_play_progression'>
+    | null
+    | undefined
+): boolean {
   if (!ap) return false;
-  return Boolean(
-    ap.match_state === 'in' ||
-      ap.live_score ||
-      ap.in_play_progression === 'In-Play Dynamic'
-  );
+  if (ap.match_state === 'in' || ap.in_play_progression === 'In-Play Dynamic') return true;
+  if (ap.match_state === 'pre') return false;
+  const score = (ap.live_score ?? '').trim();
+  return Boolean(score && score !== '0-0' && score !== '0:0');
+}
+
+function paperMatchIsLive(ev: ReturnType<typeof normalizeEvent>): boolean {
+  return paperPredictionIsInPlay(ev.auto_prediction);
 }
 
 function paperModelIsFresh(ap: AutoEventPrediction): boolean {
@@ -5327,8 +5220,11 @@ async function paperTradingTickCore(
         kalshiMid: number;
         ask: number;
         bid: number;
-        spread: number;
+        plannedEntryPrice: number;
+        isMaker: boolean;
         askEdge: number;
+        bidEdge: number;
+        plannedEdge: number;
         expectedRoiPct: number;
         entryFee1: number;
         score: number;
@@ -5350,11 +5246,7 @@ async function paperTradingTickCore(
         const lastClosedMs = lastClosedByEvent.get(ev.event_ticker) ?? null;
 
         const ap = ev.auto_prediction;
-        const isLiveMatch = Boolean(
-          ap.match_state === 'in' ||
-            ap.live_score ||
-            ap.in_play_progression === 'In-Play Dynamic'
-        );
+        const isLiveMatch = paperPredictionIsInPlay(ap);
         const eventVolume = Math.max(
           ev.total_volume_24h,
           ev.markets.reduce((sum, m) => sum + m.volume, 0)
@@ -5446,6 +5338,12 @@ async function paperTradingTickCore(
           // Any-time lane, replay-tuned. The surge must be an urgent event and
           // fresh, and the bet must clear the Bid edge, spread and depth floors.
           const bidEdge = Math.round((fairProb - bid) * 10) / 10;
+          const isMakerCandidate = paperCanUseMakerAtBid({
+            isLiveMatch,
+            bidCents: bid,
+            askCents: ask,
+            bidSize: m.yes_bid_size ?? 0,
+          });
           const anytimeIssues = paperAnytimeLaneIssues({
             bid,
             fairProb,
@@ -5461,28 +5359,36 @@ async function paperTradingTickCore(
             seriesTicker: ev.series_ticker,
           });
           const anytimeProfit = anytimeIssues.length === 0;
-          // Buy-now test. The model must beat the ask plus the taker fee by at
-          // least one cent. No price cap, edge band or fair floor applies.
+          // Pre-match calm two-sided books execute as 0%-fee resting Maker orders at the bid.
+          const plannedIsMaker = isMakerCandidate && !anytimeProfit && !isMomentum;
+          const plannedEntryPrice = plannedIsMaker ? bid : ask;
+          const plannedFee1 = plannedIsMaker ? 0 : entryFee1;
+          const plannedEdge = plannedIsMaker ? bidEdge : askEdge;
+          const netEv1 = fairProb - plannedEntryPrice - plannedFee1;
+          const expectedRoiPct =
+            Math.round((netEv1 / (plannedEntryPrice + plannedFee1)) * 1000) / 10;
+
+          // Instant buy-now test: requires calm spread (<= max_spread_cents) and positive net EV.
           const instantNetEv = fairProb - ask - entryFee1;
           const instantCandidate =
-            instantNetEv >= PAPER_RULES.instant_min_net_ev_cents;
-          // Favourite lane: a 75-92c pick that needs no model edge. It buys
-          // the Ask now and holds to the result.
+            spread <= PAPER_RULES.max_spread_cents &&
+            (plannedIsMaker ? netEv1 : instantNetEv) >= PAPER_RULES.instant_min_net_ev_cents;
+          // Favourite lane: pre-match 75-85c non-Challenger favorite with non-negative model edge.
           const favoriteIssues = paperFavoriteEntryIssues({
-            askCents: ask,
+            askCents: plannedEntryPrice,
             fairProb,
-            edgeCents: askEdge,
+            edgeCents: plannedEdge,
             spreadCents: spread,
             askDepth: m.yes_ask_size ?? 0,
             isLiveMatch,
             matchState: ap.match_state ?? null,
+            tourGroup: ev.tour_group,
           });
           const favoriteCandidate = favoriteIssues.length === 0;
 
           if (!inPriceBand && !anytimeProfit && !instantCandidate && !favoriteCandidate) continue;
           if (
             !anytimeProfit &&
-            !instantCandidate &&
             spread > PAPER_RULES.max_spread_cents
           ) {
             continue;
@@ -5497,41 +5403,31 @@ async function paperTradingTickCore(
             continue;
           }
 
-          const netEv1 = fairProb - ask - entryFee1;
-          const expectedRoiPct =
-            Math.round((netEv1 / (ask + entryFee1)) * 1000) / 10;
-          // Any positive expectancy that clears the fee is a valid bet.
           const profitableSmallEdge =
             netEv1 >= PAPER_RULES.min_net_ev_cents &&
             expectedRoiPct >= PAPER_RULES.min_profitable_roi_pct;
           const bigEdge =
-            askEdge >= PAPER_RULES.min_ask_edge_cents &&
+            plannedEdge >= PAPER_RULES.min_ask_edge_cents &&
             expectedRoiPct >= PAPER_RULES.min_expected_roi_pct;
-          // Only take bets where the model shows a clear edge over Kalshi.
-          // Momentum and marginal edges produced a poor win/loss ratio.
-          // Exception: an accelerating surge with positive expectancy can be bet.
           const surgeOverride =
             isMomentum &&
             surgeHot &&
             profitableSmallEdge &&
             askEdge >= 2;
-          // Every buy pays the ask now. The old path rested at the bid.
-          const plannedEntryPrice = ask;
           const strictIssues = paperEntryFilterIssues({
             entryPriceCents: plannedEntryPrice,
             fairProb,
-            edgeCents: askEdge,
+            edgeCents: plannedEdge,
             isBigEdge: bigEdge,
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
             isAnytimeProfit: anytimeProfit,
             isMomentumEntry: isMomentum,
+            isMaker: plannedIsMaker,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
             seriesTicker: ev.series_ticker,
           });
-          // A favourite keeps its own lane label even when it would also pass
-          // the buy-now test.
           const isFavoriteEntry = favoriteCandidate;
           const isInstantEntry =
             !isFavoriteEntry && strictIssues.length > 0 && instantCandidate;
@@ -5540,7 +5436,7 @@ async function paperTradingTickCore(
               ? paperEntryFilterIssues({
                   entryPriceCents: plannedEntryPrice,
                   fairProb,
-                  edgeCents: askEdge,
+                  edgeCents: plannedEdge,
                   isBigEdge: bigEdge,
                   isMarginal: profitableSmallEdge,
                   isSurgeOverride: surgeOverride,
@@ -5548,6 +5444,7 @@ async function paperTradingTickCore(
                   isMomentumEntry: isMomentum,
                   isFavoriteLane: isFavoriteEntry,
                   isInstantLane: isInstantEntry,
+                  isMaker: plannedIsMaker,
                   tourGroup: ev.tour_group,
                   topAngle: ap.top_angle ?? null,
                   seriesTicker: ev.series_ticker,
@@ -5562,9 +5459,7 @@ async function paperTradingTickCore(
             if (!cooledDown) continue;
           }
 
-          // Do not chase a market that already paid its target. A re-entry after
-          // a win pays a higher price for the same outcome: the record is 4 wins
-          // in 18 such entries, for -156c. Re-entry after a loss is fine.
+          // Do not chase a market that already paid its target.
           const alreadyWonMarket = paperPortfolio.closed_positions.some(
             (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
           );
@@ -5579,12 +5474,14 @@ async function paperTradingTickCore(
               : 0;
           const liquidityBonus = Math.min(3, Math.log10(Math.max(100, eventVolume)) - 2);
           const spreadBonus = (PAPER_RULES.max_spread_cents - spread) * 0.6;
+          const makerBonus = plannedIsMaker ? 1.5 : 0;
           const score =
-            askEdge + (isMomentum ? 2 : 0) + surgeBonus + liquidityBonus + spreadBonus;
+            plannedEdge + (isMomentum ? 2 : 0) + surgeBonus + liquidityBonus + spreadBonus + makerBonus;
 
+          const execLabel = plannedIsMaker ? `${bid}¢ Bid (0% maker fee)` : `${ask}¢ Ask (+${entryFee1}¢ fee)`;
           const rationaleParts = [
-            `Fair ${fairProb}% vs ${ask}¢ Ask (+${askEdge}¢ net edge, ${expectedRoiPct}% EV)`,
-            `${spread}¢ spread · ${m.yes_ask_size} ask depth`,
+            `Fair ${fairProb}% vs ${execLabel} (+${plannedEdge}¢ edge, ${expectedRoiPct}% EV)`,
+            `${spread}¢ spread · ${m.yes_ask_size} ask / ${m.yes_bid_size} bid depth`,
           ];
           if (isMomentum) {
             rationaleParts.unshift(
@@ -5598,12 +5495,12 @@ async function paperTradingTickCore(
           }
           if (isInstantEntry) {
             rationaleParts.unshift(
-              `Buy now at ${ask}¢ Ask + ${entryFee1}¢ taker fee (model fair ${fairProb}%, +${Math.round(instantNetEv * 10) / 10}¢ net EV, no price or edge cap)`
+              `Instant value at ${execLabel} (model fair ${fairProb}%, +${Math.round(netEv1 * 10) / 10}¢ net EV, hold to settlement)`
             );
           }
           if (isFavoriteEntry) {
             rationaleParts.unshift(
-              `Favourite lane: ${ask}¢ Ask, model fair ${fairProb}%, ${spread}¢ spread, hold to the result (no edge or EV floor)`
+              `Favourite lane: ${execLabel}, model fair ${fairProb}%, ${spread}¢ spread, hold to settlement`
             );
           }
           if (ap.top_angle) rationaleParts.push(ap.top_angle);
@@ -5617,10 +5514,13 @@ async function paperTradingTickCore(
             kalshiMid,
             ask,
             bid,
-            spread,
+            plannedEntryPrice,
+            isMaker: plannedIsMaker,
             askEdge,
+            bidEdge,
+            plannedEdge,
             expectedRoiPct,
-            entryFee1,
+            entryFee1: plannedFee1,
             score,
             rationale: rationaleParts.join(' · '),
             isMomentum,
@@ -5703,6 +5603,7 @@ async function paperTradingTickCore(
               edgeCents: discrepancyCents,
               tourGroup,
               topAngle: ap.top_angle ?? null,
+              seriesTicker,
               askSize: m.yes_ask_size ?? 0,
               spreadCents: m.yes_bid === null ? 999 : Math.max(0, ask - m.yes_bid),
               botEnabled: paperPortfolio.bot_enabled,
@@ -5878,15 +5779,14 @@ async function paperTradingTickCore(
         const maxSingleTradeBudget = Math.floor((equityCents * riskPct) / 100);
 
         const p = Math.max(0.05, Math.min(0.95, c.fairProb / 100));
-        const b = (100 - c.ask) / c.ask;
+        const unitPrice = Math.max(1, c.plannedEntryPrice);
+        const b = (100 - unitPrice) / unitPrice;
         const fullKelly = Math.max(0, (p * (b + 1) - 1) / b);
         const halfKellyFraction = Math.min(
           riskPct / 100,
           Math.max(0.05, fullKelly * 0.5)
         );
-        // Half-Kelly, hard-capped at the per-trade risk limit. The cap also
-        // blocks one contract that would cost more than the limit, so a
-        // high-price lane bet waits for a bigger book.
+        // Half-Kelly, hard-capped at the per-trade risk limit.
         const targetBudget = Math.min(
           maxSingleTradeBudget,
           Math.floor(equityCents * halfKellyFraction),
@@ -5894,9 +5794,8 @@ async function paperTradingTickCore(
           paperPortfolio.cash_cents
         );
 
-        if (targetBudget < Math.max(1, c.bid)) continue;
+        if (targetBudget < unitPrice) continue;
 
-        const surgeBoost = c.surgeHot ? 1.5 : 1;
         const maxContractsCap = c.isFavoriteEntry
           ? PAPER_RULES.favorite_contracts
           : c.surgeHot
@@ -5909,16 +5808,16 @@ async function paperTradingTickCore(
         let contracts = Math.min(
           maxContractsCap,
           Math.max(1, Math.floor(c.market.yes_bid_size || c.market.yes_ask_size || 1)),
-          Math.floor(targetBudget / Math.max(1, c.ask))
+          Math.floor(targetBudget / unitPrice)
         );
         while (contracts > 0) {
-          // Buy now: pay the ask and the taker fee. The old path rested at the
-          // bid for a maker fill and gave up the entry when the market moved.
-          const entryPrice = Math.max(1, c.ask);
-          const fee = calcKalshiTakerFeeCents(contracts, entryPrice);
+          const entryPrice = Math.max(1, c.isMaker ? c.bid : c.ask);
+          const fee = c.isMaker ? 0 : calcKalshiTakerFeeCents(contracts, entryPrice);
           const totalCost = contracts * entryPrice + fee;
-          const spreadCaptured = 0;
-          const makerFeeSaved = 0;
+          const spreadCaptured = c.isMaker ? contracts * Math.max(0, c.ask - c.bid) : 0;
+          const makerFeeSaved = c.isMaker ? calcKalshiTakerFeeCents(contracts, c.ask) : 0;
+          const orderType: 'resting_limit' | 'market' = c.isMaker ? 'resting_limit' : 'market';
+          const execStyle: 'maker' | 'taker' = c.isMaker ? 'maker' : 'taker';
 
           if (
             totalCost <= targetBudget &&
@@ -5947,8 +5846,8 @@ async function paperTradingTickCore(
               entry_price_cents: entryPrice,
               entry_fee_cents: fee,
               total_cost_cents: totalCost,
-              order_type: 'market',
-              execution_style: 'taker',
+              order_type: orderType,
+              execution_style: execStyle,
               maker_fee_saved_cents: makerFeeSaved,
               spread_captured_cents: spreadCaptured,
               entry_lane: c.isFavoriteEntry
@@ -5960,20 +5859,21 @@ async function paperTradingTickCore(
                     : c.isMomentum
                       ? 'momentum'
                       : 'value',
-              // The favourite lane always holds to the result. A 50c+ value
-              // fill does too. The gate's win rate is measured with that exit,
-              // so the lane must use it.
+              // Favorite, instant, and 40c+ value positions hold to match settlement.
               exit_style:
                 c.isFavoriteEntry ||
+                c.isInstantEntry ||
                 (!c.anytimeProfit && !c.isMomentum && entryPrice >= PAPER_MIN_ENTRY_PRICE_CENTS)
                   ? 'settlement'
                   : undefined,
               model_fair_prob: c.fairProb,
               kalshi_mid_at_entry: c.kalshiMid,
-              edge_at_entry_cents: c.askEdge,
+              edge_at_entry_cents: c.plannedEdge,
               target_exit_cents: targetExit,
               stop_loss_cents: stopLoss,
-              rationale: `Market BUY @ ${entryPrice}¢ Ask (${fee}¢ taker fee, paid the spread) · ${c.rationale}`,
+              rationale: c.isMaker
+                ? `Resting Maker BUY @ ${entryPrice}¢ Bid (0% fee, saved ${makerFeeSaved}¢ fee + ${spreadCaptured}¢ spread) · ${c.rationale}`
+                : `Market BUY @ ${entryPrice}¢ Ask (${fee}¢ taker fee) · ${c.rationale}`,
               current_bid_cents: c.bid,
               current_ask_cents: c.ask,
               unrealized_pnl_cents: initUnrealized,
@@ -5999,8 +5899,8 @@ async function paperTradingTickCore(
               contracts,
               price_cents: entryPrice,
               fee_cents: fee,
-              order_type: 'market',
-              execution_style: 'taker',
+              order_type: orderType,
+              execution_style: execStyle,
               maker_fee_saved_cents: makerFeeSaved,
               spread_captured_cents: spreadCaptured,
               net_cash_impact_cents: -totalCost,
@@ -6012,13 +5912,17 @@ async function paperTradingTickCore(
               series_ticker: c.event.series_ticker,
               realized_pnl_cents: null,
               roi_pct: null,
-              note: `Market BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Ask (${fee}¢ taker fee · spread paid)`,
+              note: c.isMaker
+                ? `Maker BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Bid (0% fee, saved ${makerFeeSaved}¢)`
+                : `Market BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Ask (${fee}¢ taker fee)`,
             };
             paperPortfolio.trade_history.unshift(buyTrade);
 
             alreadyTradedEvents.add(c.event.event_ticker);
             actions.push(
-              `BUY NOW ${contracts}x ${c.playerName} @ ${entryPrice}¢ Ask (${fee}¢ fee, Target ${targetExit}¢)`
+              c.isMaker
+                ? `MAKER BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Bid (0¢ fee, hold to settlement)`
+                : `BUY NOW ${contracts}x ${c.playerName} @ ${entryPrice}¢ Ask (${fee}¢ fee, Target ${targetExit}¢)`
             );
             mutated = true;
             break;
@@ -8084,9 +7988,10 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
     return aTracked - bTracked;
   });
 
+  const maxBioFetches = !IS_WORKER && lastOpenBoardScanAt === 0 ? 4 : 14;
   let bioFetchesUsed = 0;
   for (const ev of prioritizedOpen) {
-    if (bioFetchesUsed >= 14) break;
+    if (bioFetchesUsed >= maxBioFetches) break;
     const m1 = ev.markets[0];
     const m2 = ev.markets[1];
     const n1 = cleanPlayerName(m1.yes_sub_title || m1.title);
@@ -8146,8 +8051,25 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
             (namesMatch(m.player1, pBName) && namesMatch(m.player2, pAName))
         ) || null;
 
+      const livePriorA =
+        existing.status === 'pending' &&
+        Array.isArray(existing.features) &&
+        existing.features.length === 6
+          ? Math.max(
+              1,
+              Math.min(
+                99,
+                Math.round(
+                  (predictFromFeatures(existing.features, ledger.weights) +
+                    (existing.pre_match_form_adjustment ?? 0)) *
+                    10
+                ) / 10
+              )
+            )
+          : existing.predicted_prob_a;
+
       const { dynamicProbA, progression } = computeDynamicInPlayProb({
-        preMatchPriorA: existing.predicted_prob_a,
+        preMatchPriorA: livePriorA,
         liveKalshiA: liveKA,
         baselineKalshiA: existing.kalshi_prob_a,
         scoreMatch,
@@ -8499,6 +8421,93 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
 }
 
 const inFlightBoardPayload = new Map<'open' | 'settled', Promise<unknown>>();
+let futuresRefreshInFlight: Promise<void> | null = null;
+
+type SseClient = {
+  id: number;
+  res: express.Response;
+};
+const sseClients = new Set<SseClient>();
+let nextSseClientId = 1;
+
+function broadcastSse(eventName: string, payload: unknown): void {
+  if (IS_WORKER || sseClients.size === 0) return;
+  const msg = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const client of sseClients) {
+    try {
+      client.res.write(msg);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
+function triggerNodeFuturesWarmup(): void {
+  if (IS_WORKER || futuresRefreshInFlight) return;
+  futuresRefreshInFlight = (async () => {
+    try {
+      const freshFutures = await fetchEventsForSeriesList(
+        CORE_FUTURES_SERIES,
+        'open',
+        200,
+        1
+      );
+      const nowIso = new Date().toISOString();
+      const prevRefreshed = { ...(paperPortfolio.futures_board?.series_refreshed_at ?? {}) };
+      for (const ft of CORE_FUTURES_SERIES) {
+        prevRefreshed[ft] = nowIso;
+      }
+      setCached('open_futures_events', freshFutures, 10 * 60 * 1000);
+      paperPortfolio.futures_board = {
+        updated_at: nowIso,
+        series_refreshed_at: prevRefreshed,
+        events: JSON.parse(JSON.stringify(freshFutures)) as unknown[],
+      };
+      // Rebuild cached board payload from the warmed futures + latest open events if available
+      const cachedBoard = getCached<{
+        fetched_at: string;
+        source: string;
+        events: ReturnType<typeof normalizeEvent>[];
+        summary: Record<string, unknown>;
+        learning_summary: Record<string, unknown>;
+      }>('board_payload_open');
+      if (cachedBoard) {
+        const nonFutures = cachedBoard.events.filter((e) => e.tour_group !== 'Grand Slam & Futures');
+        const mergedMap = new Map<string, ReturnType<typeof normalizeEvent>>();
+        for (const ev of [...nonFutures, ...freshFutures]) {
+          if (!mergedMap.has(ev.event_ticker)) mergedMap.set(ev.event_ticker, ev);
+        }
+        const mergedEvents = Array.from(mergedMap.values()).sort((a, b) => {
+          if (b.total_volume_24h !== a.total_volume_24h) return b.total_volume_24h - a.total_volume_24h;
+          return b.total_open_interest - a.total_open_interest;
+        });
+        const updatedPayload = {
+          ...cachedBoard,
+          fetched_at: nowIso,
+          events: mergedEvents,
+          summary: {
+            ...cachedBoard.summary,
+            open_events: mergedEvents.length,
+            open_markets: mergedEvents.reduce((acc, ev) => acc + ev.markets.length, 0),
+            total_volume_24h: mergedEvents.reduce((acc, ev) => acc + ev.total_volume_24h, 0),
+            total_open_interest: mergedEvents.reduce((acc, ev) => acc + ev.total_open_interest, 0),
+            active_series_count: new Set(mergedEvents.map((e) => e.series_ticker)).size,
+          },
+        };
+        setCached('board_events_open', mergedEvents, 9000);
+        setCached('board_payload_open', updatedPayload, 8500);
+        broadcastSse('board_updated', {
+          fetched_at: updatedPayload.fetched_at,
+          open_events: updatedPayload.summary.open_events,
+        });
+      }
+    } catch {
+      // Retry on next 10-minute cache miss
+    } finally {
+      futuresRefreshInFlight = null;
+    }
+  })();
+}
 
 async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) {
   const cacheKey = `board_payload_${status}`;
@@ -8555,7 +8564,13 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         let futuresEvents = getCached<ReturnType<typeof normalizeEvent>[]>(
           'open_futures_events'
         );
-        if (!futuresEvents && (!IS_WORKER || openSeriesScanned.length <= 6)) {
+        if (!futuresEvents && !IS_WORKER) {
+          // Serve cached snapshot immediately on Node.js and warm all futures
+          // series in the background so cold-start board loads stay fast.
+          futuresEvents = snapshotEvents.slice();
+          futuresMode = 'background-warmup';
+          triggerNodeFuturesWarmup();
+        } else if (!futuresEvents && openSeriesScanned.length <= 6) {
           futuresEvents = await fetchEventsForSeriesList(
             CORE_FUTURES_SERIES,
             'open',
@@ -8724,7 +8739,18 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           return previous;
         }
       }
-      return setCached(cacheKey, payload, status === 'open' ? 8500 : 45000);
+      const cachedOut = setCached(cacheKey, payload, status === 'open' ? 8500 : 45000);
+      if (status === 'open') {
+        broadcastSse('board_updated', {
+          fetched_at: payload.fetched_at,
+          open_events: payload.summary.open_events,
+        });
+        broadcastSse('paper_updated', {
+          last_tick_at: paperPortfolio.last_tick_at,
+          total_equity_cents: buildPaperPortfolioResponse(true).total_equity_cents,
+        });
+      }
+      return cachedOut;
     } finally {
       inFlightBoardPayload.delete(status);
     }
@@ -8862,7 +8888,111 @@ async function fetchTickerMicrostructure(ticker: string, seriesTicker: string) {
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '256kb' }));
+  const jsonSmall = express.json({ limit: '256kb' });
+  const jsonLarge = express.json({ limit: '16mb' });
+  app.use((req, res, next) =>
+    req.path === '/api/kalshi/tennis/backup/restore'
+      ? jsonLarge(req, res, next)
+      : jsonSmall(req, res, next)
+  );
+
+  app.get('/api/kalshi/tennis/stream', (req, res) => {
+    if (IS_WORKER) {
+      return res.status(501).json({ error: 'SSE stream unavailable on worker runtime' });
+    }
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (typeof (res as any).flushHeaders === 'function') {
+      (res as any).flushHeaders();
+    }
+    const client: SseClient = { id: nextSseClientId++, res };
+    sseClients.add(client);
+    res.write(
+      `event: connected\ndata: ${JSON.stringify({ ts: new Date().toISOString() })}\n\n`
+    );
+    const keepalive = setInterval(() => {
+      try {
+        res.write(': keepalive\n\n');
+      } catch {
+        clearInterval(keepalive);
+        sseClients.delete(client);
+      }
+    }, 25000);
+    req.on('close', () => {
+      clearInterval(keepalive);
+      sseClients.delete(client);
+    });
+  });
+
+  app.get('/api/kalshi/tennis/backup', (_req, res) => {
+    const filename = `courttape_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.json({
+      exported_at: new Date().toISOString(),
+      version: 1,
+      paper_portfolio: paperPortfolio,
+      prediction_ledger: ledger,
+    });
+  });
+
+  app.post('/api/kalshi/tennis/backup/restore', (req, res) => {
+    try {
+      const body = req.body as Record<string, unknown> | undefined;
+      if (!body || typeof body !== 'object') {
+        return res.status(400).json({ error: 'Invalid backup JSON payload' });
+      }
+      const nextPaper = body.paper_portfolio as Record<string, unknown> | undefined;
+      const nextLedger = body.prediction_ledger as Record<string, unknown> | undefined;
+      if (!nextPaper && !nextLedger) {
+        return res
+          .status(400)
+          .json({ error: 'Backup must contain paper_portfolio or prediction_ledger' });
+      }
+      if (nextPaper) {
+        if (
+          typeof nextPaper.cash_cents !== 'number' ||
+          !Array.isArray(nextPaper.open_positions) ||
+          !Array.isArray(nextPaper.closed_positions)
+        ) {
+          return res.status(400).json({ error: 'Invalid paper_portfolio structure' });
+        }
+        paperPortfolio = {
+          ...createInitialPaperPortfolio(),
+          ...(nextPaper as unknown as typeof paperPortfolio),
+        };
+        savePaperPortfolio(true);
+      }
+      if (nextLedger) {
+        if (!Array.isArray(nextLedger.records) || !nextLedger.weights) {
+          return res.status(400).json({ error: 'Invalid prediction_ledger structure' });
+        }
+        ledger = {
+          ...ledger,
+          ...(nextLedger as unknown as PersistedLedger),
+        };
+        markLaterDuplicateRowsUnscored(ledger.records);
+        try {
+          fs.mkdirSync(DATA_DIR, { recursive: true });
+          ledger.updated_at = new Date().toISOString();
+          fs.writeFileSync(LEDGER_PATH, JSON.stringify(ledger, null, 2), 'utf8');
+        } catch {
+          // Ignore disk write error in virtualized fs
+        }
+      }
+      broadcastSse('paper_updated', { restored_at: new Date().toISOString() });
+      return res.json({
+        ok: true,
+        restored_at: new Date().toISOString(),
+        paper_portfolio: buildPaperPortfolioResponse(),
+      });
+    } catch (err) {
+      return res.status(400).json({
+        error: err instanceof Error ? err.message : 'Failed to restore backup snapshot',
+      });
+    }
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -9688,11 +9818,7 @@ async function startServer() {
         evaluatedEvents += 1;
         const seriesCoverage = boardSeriesCounts.get(ev.series_ticker);
         if (seriesCoverage) seriesCoverage.evaluated_events += 1;
-        const isLiveMatch = Boolean(
-          ap.match_state === 'in' ||
-            ap.live_score ||
-            ap.in_play_progression === 'In-Play Dynamic'
-        );
+        const isLiveMatch = paperPredictionIsInPlay(ap);
         // Fast-feed coverage. The feed is read for every event, so this shows
         // how much of the board it covers and where it is ahead of the board.
         fastFeed.board_events += 1;
@@ -9705,7 +9831,7 @@ async function startServer() {
           else if (espnState === 'post') fastFeed.espn_post += 1;
           else fastFeed.espn_pre += 1;
         }
-        if (ap.in_play_progression === 'In-Play Dynamic' || ap.live_score) {
+        if (isLiveMatch) {
           fastFeed.board_in_play += 1;
         }
         if (espnState === 'in' && ap.in_play_progression !== 'In-Play Dynamic') {
@@ -9765,16 +9891,8 @@ async function startServer() {
           const kalshiMid = matchesA ? ap.player_a_kalshi : ap.player_b_kalshi;
           const spread = ask - bid;
           const askEdge = Math.round((fairProb - ask) * 10) / 10;
+          const bidEdge = Math.round((fairProb - bid) * 10) / 10;
           const entryFee1 = calcKalshiTakerFeeCents(1, ask);
-          const netEv1 = fairProb - ask - entryFee1;
-          const expectedRoiPct =
-            Math.round((netEv1 / (ask + entryFee1)) * 1000) / 10;
-          const bigEdge =
-            askEdge >= PAPER_RULES.min_ask_edge_cents &&
-            expectedRoiPct >= PAPER_RULES.min_expected_roi_pct;
-          const profitableSmallEdge =
-            netEv1 >= PAPER_RULES.min_net_ev_cents &&
-            expectedRoiPct >= PAPER_RULES.min_profitable_roi_pct;
           const surgeHot = Boolean(
             ap.surge_alert?.is_surging &&
               namesMatch(ap.surge_alert.player_name, playerName) &&
@@ -9799,10 +9917,7 @@ async function startServer() {
             spread <= PAPER_RULES.momentum_max_spread_cents &&
             momentumGain >= PAPER_RULES.momentum_min_gain_cents &&
             momentumGain - entryFee1 >= PAPER_RULES.momentum_min_net_gain_cents;
-          const surgeOverride =
-            isMomentum && surgeHot && profitableSmallEdge && askEdge >= 2;
 
-          const bidEdge = Math.round((fairProb - bid) * 10) / 10;
           const laneReasons = paperAnytimeLaneIssues({
             bid,
             fairProb,
@@ -9821,32 +9936,55 @@ async function startServer() {
             laneReasonCounts[reason] = (laneReasonCounts[reason] ?? 0) + 1;
           }
           const anytimeProfit = laneReasons.length === 0;
+          const isMakerCandidate = paperCanUseMakerAtBid({
+            isLiveMatch,
+            bidCents: bid,
+            askCents: ask,
+            bidSize: m.yes_bid_size ?? 0,
+          });
+          const plannedIsMaker = isMakerCandidate && !anytimeProfit && !isMomentum;
+          const plannedEntryPrice = plannedIsMaker ? bid : ask;
+          const plannedFee1 = plannedIsMaker ? 0 : entryFee1;
+          const plannedEdge = plannedIsMaker ? bidEdge : askEdge;
+          const netEv1 = fairProb - plannedEntryPrice - plannedFee1;
+          const expectedRoiPct =
+            Math.round((netEv1 / (plannedEntryPrice + plannedFee1)) * 1000) / 10;
+          const bigEdge =
+            plannedEdge >= PAPER_RULES.min_ask_edge_cents &&
+            expectedRoiPct >= PAPER_RULES.min_expected_roi_pct;
+          const profitableSmallEdge =
+            netEv1 >= PAPER_RULES.min_net_ev_cents &&
+            expectedRoiPct >= PAPER_RULES.min_profitable_roi_pct;
+          const surgeOverride =
+            isMomentum && surgeHot && profitableSmallEdge && askEdge >= 2;
 
           const strictReasons = paperEntryFilterIssues({
-            entryPriceCents: ask,
+            entryPriceCents: plannedEntryPrice,
             fairProb,
-            edgeCents: askEdge,
+            edgeCents: plannedEdge,
             isBigEdge: bigEdge,
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
             isAnytimeProfit: anytimeProfit,
             isMomentumEntry: isMomentum,
+            isMaker: plannedIsMaker,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
             seriesTicker: ev.series_ticker,
           });
-          // The buy-now lane passes when the model beats the ask plus the
-          // taker fee by one cent. It reads no price or edge rule.
-          const instantCandidate = netEv1 >= PAPER_RULES.instant_min_net_ev_cents;
-          // The same favourite gate the tick runs, so the scan funnel and the
-          // live book cannot disagree about the lane.
+          const instantNetEv = fairProb - ask - entryFee1;
+          const instantCandidate =
+            spread <= PAPER_RULES.max_spread_cents &&
+            (plannedIsMaker ? netEv1 : instantNetEv) >= PAPER_RULES.instant_min_net_ev_cents;
           const favoriteIssues = paperFavoriteEntryIssues({
-            askCents: ask,
+            askCents: plannedEntryPrice,
             fairProb,
-            edgeCents: askEdge,
+            edgeCents: plannedEdge,
             spreadCents: spread,
             askDepth: m.yes_ask_size ?? 0,
             isLiveMatch,
+            matchState: ap.match_state ?? null,
+            tourGroup: ev.tour_group,
           });
           const isFavoriteEntry = favoriteIssues.length === 0;
           const isInstantEntry =
@@ -9854,9 +9992,9 @@ async function startServer() {
           const entryReasons =
             isFavoriteEntry || isInstantEntry
               ? paperEntryFilterIssues({
-                  entryPriceCents: ask,
+                  entryPriceCents: plannedEntryPrice,
                   fairProb,
-                  edgeCents: askEdge,
+                  edgeCents: plannedEdge,
                   isBigEdge: bigEdge,
                   isMarginal: profitableSmallEdge,
                   isSurgeOverride: surgeOverride,
@@ -9864,22 +10002,21 @@ async function startServer() {
                   isMomentumEntry: isMomentum,
                   isFavoriteLane: isFavoriteEntry,
                   isInstantLane: isInstantEntry,
+                  isMaker: plannedIsMaker,
                   tourGroup: ev.tour_group,
                   topAngle: ap.top_angle ?? null,
                   seriesTicker: ev.series_ticker,
                 })
               : strictReasons;
 
-          const bandRow = coverageBands[bandOf(ask)] ?? { markets: 0, gate_qualifying: 0 };
+          const bandRow = coverageBands[bandOf(plannedEntryPrice)] ?? { markets: 0, gate_qualifying: 0 };
           bandRow.markets += 1;
           if (entryReasons.length === 0) {
             bandRow.gate_qualifying += 1;
             if (seriesCoverage) seriesCoverage.gate_qualifying += 1;
           }
-          coverageBands[bandOf(ask)] = bandRow;
+          coverageBands[bandOf(plannedEntryPrice)] = bandRow;
 
-          // One source for the three placement filters and their counts, so a
-          // blocker string and its count cannot disagree.
           const execFilter = paperExecutionFilterHits({
             spread,
             volume: eventVolume,
@@ -9891,7 +10028,7 @@ async function startServer() {
           const blockers: string[] = [];
           if (openEventTickers.has(ev.event_ticker)) blockers.push('event-already-open');
           if (openPositions.length >= PAPER_RULES.max_open_positions) blockers.push('position-cap');
-          if (deployRoom <= ask) blockers.push('cash-reserve');
+          if (deployRoom <= plannedEntryPrice) blockers.push('cash-reserve');
           if (execFilter.volume) blockers.push('low-volume');
           if (execFilter.spread) {
             blockers.push(`spread-${spread}-above-${execFilter.spread_cap}`);
@@ -9907,24 +10044,18 @@ async function startServer() {
           if (paperMarketAlreadyWon(m.ticker)) {
             blockers.push('market-already-won');
           }
-          // Cross-feed arbitrage lane. It trades the same numbers the tick
-          // executes: fair over the Ask by 7.5c or more, inside the lane's own
-          // 20-85c band and a 3c book, on the shared value checks. Each gate
-          // below matches the live arb path in order, so the funnel shows the
-          // real blocker.
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
           const arbEligibleRow = paperArbIsEligible(arbDiscrepancy);
           let arbFailedAtRow: string | null = null;
           if (arbEligibleRow) {
             arbFunnel.eligible += 1;
-            // Same ordered gates the tick executes, so the funnel and the book
-            // cannot disagree about the blocker.
             const arbGates = paperArbGateResults({
               entryPriceCents: ask,
               fairProb,
               edgeCents: arbDiscrepancy,
               tourGroup: ev.tour_group,
               topAngle: ap.top_angle ?? null,
+              seriesTicker: ev.series_ticker,
               askSize: m.yes_ask_size ?? 0,
               spreadCents: spread,
               botEnabled: paperPortfolio.bot_enabled,
@@ -9986,10 +10117,12 @@ async function startServer() {
             tour_group: ev.tour_group,
             ask,
             bid,
-            entry_price: bid,
+            entry_price: plannedEntryPrice,
+            execution_style: plannedIsMaker ? 'maker' : 'taker',
             fair_prob: fairProb,
             kalshi_mid: kalshiMid,
-            edge_cents: askEdge,
+            edge_cents: plannedEdge,
+            ask_edge_cents: askEdge,
             expected_roi_pct: expectedRoiPct,
             spread,
             volume: eventVolume,
@@ -10437,7 +10570,7 @@ async function startServer() {
     });
     // Run one live-surge trigger through the lane, overriding one number per case.
     const lane = (over: Record<string, unknown> = {}) =>
-      paperAnytimeLaneIssues(liveTrigger(over));
+      paperAnytimeLaneIssues(liveTrigger(over), { allowDisabled: true });
     // The value lane now runs under the same 50c gate, so these numbers pass.
     const valueControl = paperEntryFilterIssues({
       entryPriceCents: 55,
@@ -10450,9 +10583,21 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
-    // Buy-now lane: no price band, no edge floor and no fair floor. The only
-    // remaining block is a series the model does not cover.
-    const instantNoCap = paperEntryFilterIssues({
+    // Instant lane enforces the 40-85c band, 68% confidence floor, non-Challenger, and model support.
+    const instantValid = paperEntryFilterIssues({
+      entryPriceCents: 60,
+      fairProb: 72,
+      edgeCents: 4,
+      isBigEdge: false,
+      isMarginal: false,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      isInstantLane: true,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+      seriesTicker: 'KXITFMATCH-26DEC11SELFTEST',
+    });
+    const instantBelowFloor = paperEntryFilterIssues({
       entryPriceCents: 18,
       fairProb: 26,
       edgeCents: 8,
@@ -10464,6 +10609,19 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
       seriesTicker: 'KXITFMATCH-26DEC11SELFTEST',
+    });
+    const instantChallenger = paperEntryFilterIssues({
+      entryPriceCents: 60,
+      fairProb: 72,
+      edgeCents: 4,
+      isBigEdge: false,
+      isMarginal: false,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      isInstantLane: true,
+      tourGroup: 'Challenger',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+      seriesTicker: 'KXATPCHALLENGERMATCH-26DEC11SELFTEST',
     });
     const instantDoubles = paperEntryFilterIssues({
       entryPriceCents: 55,
@@ -10478,19 +10636,19 @@ async function startServer() {
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
       seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST',
     });
-    // Favourite lane: the band, spread, fair and stale-quote cap. No edge or
-    // EV floor applies; a thin ask or a quote far from fair is refused.
+    // Favourite lane: 75-85c non-Challenger with non-negative model edge, spread <= 3, fair >= 75%.
     const favoriteCandidate = (
       over: Partial<Parameters<typeof paperFavoriteEntryIssues>[0]> = {}
     ) =>
       paperFavoriteEntryIssues({
-        askCents: 88,
-        fairProb: 91,
-        edgeCents: 3,
+        askCents: 82,
+        fairProb: 84,
+        edgeCents: 2,
         spreadCents: 1,
         askDepth: 200,
         isLiveMatch: false,
         matchState: 'pre',
+        tourGroup: 'ITF',
         ...over,
       });
     // The exit engine must hold a favourite to the result, and must not hand
@@ -10648,7 +10806,8 @@ async function startServer() {
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
     const anytimeDoubles = paperAnytimeLaneIssues(
-      liveTrigger({ seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST' })
+      liveTrigger({ seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST' }),
+      { allowDisabled: true }
     );
     // The arb gate list: one healthy entry, then one broken number per gate.
     const arbBase: PaperArbGateInput = {
@@ -10686,6 +10845,14 @@ async function startServer() {
     }> = [
       { name: 'anytime-valid-surge', reasons: lane(), expect: 'accept' },
       {
+        name: 'anytime-disabled-by-default',
+        reasons: PAPER_RULES.anytime_enabled
+          ? []
+          : paperAnytimeLaneIssues(liveTrigger()),
+        expect: PAPER_RULES.anytime_enabled ? 'accept' : 'reject',
+        must_include: PAPER_RULES.anytime_enabled ? undefined : ['anytime-lane-disabled'],
+      },
+      {
         // The model ledger has no prediction row for any doubles series, so
         // the surge lane refuses the market even when the trigger is valid.
         name: 'anytime-doubles-no-model-row',
@@ -10709,6 +10876,24 @@ async function startServer() {
         }),
         expect: 'reject',
         must_include: ['doubles-no-model-row'],
+      },
+      {
+        name: 'value-setwinner-no-model-row',
+        reasons: paperEntryFilterIssues({
+          entryPriceCents: 70,
+          fairProb: 76,
+          edgeCents: 6,
+          isBigEdge: false,
+          isMarginal: false,
+          isSurgeOverride: false,
+          isAnytimeProfit: false,
+          isMaker: true,
+          tourGroup: 'Challenger',
+          topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+          seriesTicker: 'KXATPCHALLENGERSETWINNER-26DEC12CAZGAD-1',
+        }),
+        expect: 'reject',
+        must_include: ['setwinner-no-model-row'],
       },
       {
         name: 'arb-doubles-no-model-row',
@@ -10814,9 +10999,36 @@ async function startServer() {
         expect: 'accept',
       },
       {
-        name: 'instant-lane-no-price-or-edge-cap',
-        reasons: instantNoCap,
+        name: 'value-maker-atp-2c-pass',
+        reasons: paperEntryFilterIssues({
+          entryPriceCents: 68,
+          fairProb: 76,
+          edgeCents: 8,
+          isBigEdge: true,
+          isMarginal: true,
+          isSurgeOverride: false,
+          isMaker: true,
+          tourGroup: 'ATP',
+          topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+        }),
         expect: 'accept',
+      },
+      {
+        name: 'instant-lane-40-plus-accepted',
+        reasons: instantValid,
+        expect: 'accept',
+      },
+      {
+        name: 'instant-lane-below-40-rejected',
+        reasons: instantBelowFloor,
+        expect: 'reject',
+        must_include: [`entry-price-18-outside-${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.arb_price_range_cents[1]}`],
+      },
+      {
+        name: 'instant-lane-challenger-rejected',
+        reasons: instantChallenger,
+        expect: 'reject',
+        must_include: ['instant-challenger-blocked'],
       },
       {
         name: 'instant-lane-doubles-no-model-row',
@@ -10825,7 +11037,7 @@ async function startServer() {
         must_include: ['doubles-no-model-row'],
       },
       {
-        name: 'favorite-lane-88-accepted',
+        name: 'favorite-lane-82-accepted',
         reasons: favoriteCandidate(),
         expect: 'accept',
       },
@@ -10833,13 +11045,25 @@ async function startServer() {
         name: 'favorite-lane-below-band-rejected',
         reasons: favoriteCandidate({ askCents: 70 }),
         expect: 'reject',
-        must_include: ['favorite-price-70-outside-75-92'],
+        must_include: ['favorite-price-70-outside-75-85'],
       },
       {
         name: 'favorite-lane-above-band-rejected',
-        reasons: favoriteCandidate({ askCents: 93 }),
+        reasons: favoriteCandidate({ askCents: 87 }),
         expect: 'reject',
-        must_include: ['favorite-price-93-outside-75-92'],
+        must_include: ['favorite-price-87-outside-75-85'],
+      },
+      {
+        name: 'favorite-lane-negative-edge-rejected',
+        reasons: favoriteCandidate({ askCents: 84, fairProb: 82, edgeCents: -2 }),
+        expect: 'reject',
+        must_include: ['favorite-negative-edge'],
+      },
+      {
+        name: 'favorite-lane-challenger-rejected',
+        reasons: favoriteCandidate({ tourGroup: 'Challenger' }),
+        expect: 'reject',
+        must_include: ['favorite-challenger-blocked'],
       },
       {
         name: 'favorite-lane-wide-spread-rejected',
@@ -10855,7 +11079,7 @@ async function startServer() {
       },
       {
         name: 'favorite-lane-stale-edge-rejected',
-        reasons: favoriteCandidate({ fairProb: 97, edgeCents: 9 }),
+        reasons: favoriteCandidate({ fairProb: 91, edgeCents: 9 }),
         expect: 'reject',
         must_include: ['favorite-edge-above-8'],
       },
@@ -11370,6 +11594,29 @@ async function startServer() {
         expect: 'accept',
       },
       {
+        name: 'pre-match-zero-score-allows-maker',
+        reasons: (() => {
+          const preZero = paperPredictionIsInPlay({
+            match_state: 'pre',
+            live_score: '0-0',
+            in_play_progression: 'Pre-Match Prior',
+          });
+          const liveZero = paperPredictionIsInPlay({
+            match_state: 'in',
+            live_score: '0-0',
+            in_play_progression: 'Pre-Match Prior',
+          });
+          const makerOk = paperCanUseMakerAtBid({
+            isLiveMatch: preZero,
+            bidCents: 74,
+            askCents: 76,
+            bidSize: 10,
+          });
+          return !preZero && liveZero && makerOk ? [] : ['pre-match-zero-score-failed'];
+        })(),
+        expect: 'accept',
+      },
+      {
         // The board widens by live discovery, so the filter that widens it
         // must admit only head-to-head tennis moneyline series. A set, total,
         // winner or other-sport series has no match fair to compare against.
@@ -11526,6 +11773,7 @@ async function startServer() {
             askDepth: num(body.ask_size, 40),
             isLiveMatch: Boolean(body.is_live_match),
             matchState: typeof body.match_state === 'string' ? body.match_state : null,
+            tourGroup,
           })
         : [];
     const arbGates =
@@ -11601,6 +11849,7 @@ async function startServer() {
       ? 'Paper trading bot resumed.'
       : 'Paper trading bot paused (open positions remain monitored for exits/settlement).';
     savePaperPortfolio(true);
+    broadcastSse('paper_updated', { bot_enabled: enabled });
     return res.json(buildPaperPortfolioResponse());
   });
 
@@ -11611,6 +11860,7 @@ async function startServer() {
     });
     paperPortfolio = createInitialPaperPortfolio();
     savePaperPortfolio(true);
+    broadcastSse('paper_updated', { reset: true });
     return res.json(buildPaperPortfolioResponse());
   });
 

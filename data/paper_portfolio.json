@@ -2,9 +2,9 @@
   "version": 1,
   "bot_enabled": true,
   "starting_bankroll_cents": 3000,
-  "cash_cents": 2531,
+  "cash_cents": 2057,
   "realized_pnl_cents": -229,
-  "total_fees_cents": 347,
+  "total_fees_cents": 356,
   "deposits": [
     {
       "at": "2026-12-10T11:45:54.164Z",
@@ -18,6 +18,229 @@
     }
   ],
   "open_positions": [
+    {
+      "id": "paper_1797087110463_3ia0m",
+      "event_ticker": "KXITFMATCH-26DEC12STEBRO",
+      "series_ticker": "KXITFMATCH",
+      "market_ticker": "KXITFMATCH-26DEC12STEBRO-BRO",
+      "tour_group": "ITF",
+      "title": "Stewart vs Brown",
+      "player_name": "Oscar Brown",
+      "opponent_name": "Archie Stewart",
+      "side": "yes",
+      "contracts": 1,
+      "entry_price_cents": 70,
+      "entry_fee_cents": 0,
+      "total_cost_cents": 70,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 4,
+      "entry_lane": "value",
+      "exit_style": "settlement",
+      "model_fair_prob": 71,
+      "kalshi_mid_at_entry": 72,
+      "edge_at_entry_cents": 1,
+      "target_exit_cents": 76,
+      "stop_loss_cents": 35,
+      "rationale": "Resting Maker BUY @ 70¢ Bid (0% fee, saved 2¢ fee + 4¢ spread) · Fair 71% vs 70¢ Bid (0% maker fee) (+1¢ edge, 1.4% EV) · 4¢ spread · 215.73 ask / 5 bid depth · Kalshi W-L Form (1W-0L vs 1W-0L)",
+      "current_bid_cents": 70,
+      "current_ask_cents": 74,
+      "unrealized_pnl_cents": -2,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-12T14:51:50.464Z",
+      "updated_at": "2026-12-12T14:51:50.464Z",
+      "closed_at": null
+    },
+    {
+      "id": "paper_1797087110463_w26uh",
+      "event_ticker": "KXITFMATCH-26DEC12SEGBAL",
+      "series_ticker": "KXITFMATCH",
+      "market_ticker": "KXITFMATCH-26DEC12SEGBAL-SEG",
+      "tour_group": "ITF",
+      "title": "Seggerman vs Balciunas",
+      "player_name": "Ryan Seggerman",
+      "opponent_name": "Manvydas Balciunas",
+      "side": "yes",
+      "contracts": 1,
+      "entry_price_cents": 72,
+      "entry_fee_cents": 0,
+      "total_cost_cents": 72,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 2,
+      "entry_lane": "value",
+      "exit_style": "settlement",
+      "model_fair_prob": 73.8,
+      "kalshi_mid_at_entry": 73,
+      "edge_at_entry_cents": 1.8,
+      "target_exit_cents": 78,
+      "stop_loss_cents": 36,
+      "rationale": "Resting Maker BUY @ 72¢ Bid (0% fee, saved 2¢ fee + 2¢ spread) · Fair 73.8% vs 72¢ Bid (0% maker fee) (+1.8¢ edge, 2.5% EV) · 2¢ spread · 14 ask / 18.54 bid depth · 2026 Season Form ($3k vs $286k)",
+      "current_bid_cents": 72,
+      "current_ask_cents": 74,
+      "unrealized_pnl_cents": -2,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-12T14:51:50.464Z",
+      "updated_at": "2026-12-12T14:51:50.464Z",
+      "closed_at": null
+    },
+    {
+      "id": "paper_1797087110463_uxtcc",
+      "event_ticker": "KXATPMATCH-26DEC12KUMBLA",
+      "series_ticker": "KXATPMATCH",
+      "market_ticker": "KXATPMATCH-26DEC12KUMBLA-KUM",
+      "tour_group": "ATP",
+      "title": "Kumstat vs Blanch",
+      "player_name": "Jan Kumstat",
+      "opponent_name": "Darwin Blanch",
+      "side": "yes",
+      "contracts": 1,
+      "entry_price_cents": 74,
+      "entry_fee_cents": 0,
+      "total_cost_cents": 74,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 2,
+      "entry_lane": "value",
+      "exit_style": "settlement",
+      "model_fair_prob": 75.6,
+      "kalshi_mid_at_entry": 75,
+      "edge_at_entry_cents": 1.6,
+      "target_exit_cents": 80,
+      "stop_loss_cents": 37,
+      "rationale": "Resting Maker BUY @ 74¢ Bid (0% fee, saved 2¢ fee + 2¢ spread) · Fair 75.6% vs 74¢ Bid (0% maker fee) (+1.6¢ edge, 2.2% EV) · 2¢ spread · 62917.25 ask / 16407.69 bid depth · Kalshi Elo (1514 vs 1539)",
+      "current_bid_cents": 74,
+      "current_ask_cents": 76,
+      "unrealized_pnl_cents": -2,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-12T14:51:50.464Z",
+      "updated_at": "2026-12-12T14:51:50.464Z",
+      "closed_at": null
+    },
+    {
+      "id": "paper_1797087027465_obngo",
+      "event_ticker": "KXATPMATCH-26DEC12LANSAK",
+      "series_ticker": "KXATPMATCH",
+      "market_ticker": "KXATPMATCH-26DEC12LANSAK-LAN",
+      "tour_group": "ATP",
+      "title": "Landaluce vs Sakamoto",
+      "player_name": "Martin Landaluce",
+      "opponent_name": "Rei Sakamoto",
+      "side": "yes",
+      "contracts": 2,
+      "entry_price_cents": 70,
+      "entry_fee_cents": 3,
+      "total_cost_cents": 143,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "entry_lane": "instant",
+      "exit_style": "settlement",
+      "model_fair_prob": 75.7,
+      "kalshi_mid_at_entry": 69,
+      "edge_at_entry_cents": 5.7,
+      "target_exit_cents": 76,
+      "stop_loss_cents": 35,
+      "rationale": "Market BUY @ 70¢ Ask (3¢ taker fee) · Instant value at 70¢ Ask (+2¢ fee) (model fair 75.7%, +3.7¢ net EV, hold to settlement) · Fair 75.7% vs 70¢ Ask (+2¢ fee) (+5.7¢ edge, 5.1% EV) · 2¢ spread · 1077.84 ask / 16118 bid depth · Kalshi Elo (1540 vs 1514)",
+      "current_bid_cents": 69,
+      "current_ask_cents": 71,
+      "unrealized_pnl_cents": -8,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-12T14:50:27.466Z",
+      "updated_at": "2026-12-12T14:51:50.463Z",
+      "closed_at": null,
+      "peak_bid_cents": 69
+    },
+    {
+      "id": "paper_1797086219564_xvmo6",
+      "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-1",
+      "series_ticker": "KXATPCHALLENGERSETWINNER",
+      "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-1-GOM",
+      "tour_group": "Challenger",
+      "title": "Gonzalo Villanueva vs Federico Agustin Gomez: Set 1 Winner",
+      "player_name": "Federico Agustin Gomez",
+      "opponent_name": "Gonzalo Villanueva",
+      "side": "yes",
+      "contracts": 3,
+      "entry_price_cents": 25,
+      "entry_fee_cents": 4,
+      "total_cost_cents": 79,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "entry_lane": "instant",
+      "model_fair_prob": 34.7,
+      "kalshi_mid_at_entry": 24.5,
+      "edge_at_entry_cents": 9.7,
+      "target_exit_cents": 35,
+      "stop_loss_cents": 13,
+      "rationale": "Market BUY @ 25¢ Ask (4¢ taker fee, paid the spread) · Buy now at 25¢ Ask + 2¢ taker fee (model fair 34.7%, +7.7¢ net EV, no price or edge cap) · Momentum entry: Accelerating surge toward +10¢ (net +8¢ after fee) · Fair 34.7% vs 25¢ Ask (+9.7¢ net edge, 28.5% EV) · 1¢ spread · 40 ask depth · 2026 Season Form ($193k vs $71k)",
+      "current_bid_cents": 0,
+      "current_ask_cents": 1,
+      "unrealized_pnl_cents": -74,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-12T14:36:59.565Z",
+      "updated_at": "2026-12-12T14:51:50.463Z",
+      "closed_at": null,
+      "peak_bid_cents": 20
+    },
+    {
+      "id": "paper_1797086141473_ihjap",
+      "event_ticker": "KXITFWMATCH-26DEC12GABROD",
+      "series_ticker": "KXITFWMATCH",
+      "market_ticker": "KXITFWMATCH-26DEC12GABROD-GAB",
+      "tour_group": "ITF",
+      "title": "Gabriel vs Rodriguez",
+      "player_name": "Anais Gabriel",
+      "opponent_name": "Victoria Rodriguez",
+      "side": "yes",
+      "contracts": 2,
+      "entry_price_cents": 17,
+      "entry_fee_cents": 2,
+      "total_cost_cents": 36,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "entry_lane": "instant",
+      "model_fair_prob": 22.3,
+      "kalshi_mid_at_entry": 16.5,
+      "edge_at_entry_cents": 5.3,
+      "target_exit_cents": 23,
+      "stop_loss_cents": 9,
+      "rationale": "Market BUY @ 17¢ Ask (2¢ taker fee, paid the spread) · Buy now at 17¢ Ask + 1¢ taker fee (model fair 22.3%, +4.3¢ net EV, no price or edge cap) · Fair 22.3% vs 17¢ Ask (+5.3¢ net edge, 23.9% EV) · 1¢ spread · 139.02 ask depth · 2026 Season Form ($3k vs $39k)",
+      "current_bid_cents": 18,
+      "current_ask_cents": 19,
+      "unrealized_pnl_cents": -3,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-12T14:35:41.474Z",
+      "updated_at": "2026-12-12T14:51:50.463Z",
+      "closed_at": null,
+      "peak_bid_cents": 18
+    },
     {
       "id": "paper_1797085471240_zk0zh",
       "event_ticker": "KXITFWMATCH-26DEC12KORTHA",
@@ -52,8 +275,9 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-12T14:24:31.241Z",
-      "updated_at": "2026-12-12T14:24:31.241Z",
-      "closed_at": null
+      "updated_at": "2026-12-12T14:51:50.463Z",
+      "closed_at": null,
+      "peak_bid_cents": 86
     },
     {
       "id": "paper_1797085471240_8efqe",
@@ -80,16 +304,17 @@
       "target_exit_cents": 26,
       "stop_loss_cents": 10,
       "rationale": "Market BUY @ 20¢ Ask (3¢ taker fee, paid the spread) · Buy now at 20¢ Ask + 2¢ taker fee (model fair 24.3%, +2.3¢ net EV, no price or edge cap) · Fair 24.3% vs 20¢ Ask (+4.3¢ net edge, 10.5% EV) · 2¢ spread · 572 ask depth · Kalshi W-L Form (2W-0L vs 2W-0L)",
-      "current_bid_cents": 18,
-      "current_ask_cents": 20,
-      "unrealized_pnl_cents": -10,
+      "current_bid_cents": 20,
+      "current_ask_cents": 22,
+      "unrealized_pnl_cents": -6,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-12T14:24:31.241Z",
-      "updated_at": "2026-12-12T14:24:31.241Z",
-      "closed_at": null
+      "updated_at": "2026-12-12T14:51:50.463Z",
+      "closed_at": null,
+      "peak_bid_cents": 20
     },
     {
       "id": "paper_1797085195148_049is",
@@ -125,7 +350,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-12T14:19:55.149Z",
-      "updated_at": "2026-12-12T14:24:31.240Z",
+      "updated_at": "2026-12-12T14:51:50.463Z",
       "closed_at": null,
       "peak_bid_cents": 78
     },
@@ -154,17 +379,17 @@
       "target_exit_cents": 19,
       "stop_loss_cents": 7,
       "rationale": "Market BUY @ 13¢ Ask (2¢ taker fee, paid the spread) · Buy now at 13¢ Ask + 1¢ taker fee (model fair 16.4%, +2.4¢ net EV, no price or edge cap) · Fair 16.4% vs 13¢ Ask (+3.4¢ net edge, 17.1% EV) · 1¢ spread · 17034.23 ask depth · Career-High Rank (#58 vs #251)",
-      "current_bid_cents": 13,
-      "current_ask_cents": 14,
-      "unrealized_pnl_cents": -4,
+      "current_bid_cents": 6,
+      "current_ask_cents": 7,
+      "unrealized_pnl_cents": -17,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-12T14:19:54.379Z",
-      "updated_at": "2026-12-12T14:24:31.240Z",
+      "updated_at": "2026-12-12T14:51:50.463Z",
       "closed_at": null,
-      "peak_bid_cents": 13
+      "peak_bid_cents": 16
     }
   ],
   "closed_positions": [
@@ -11162,6 +11387,150 @@
     }
   ],
   "trade_history": [
+    {
+      "id": "trade_paper_1797087110463_3ia0m_entry",
+      "position_id": "paper_1797087110463_3ia0m",
+      "ts": "2026-12-12T14:51:50.464Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 1,
+      "price_cents": 70,
+      "fee_cents": 0,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 4,
+      "net_cash_impact_cents": -70,
+      "player_name": "Oscar Brown",
+      "opponent_name": "Archie Stewart",
+      "tour_group": "ITF",
+      "market_ticker": "KXITFMATCH-26DEC12STEBRO-BRO",
+      "event_ticker": "KXITFMATCH-26DEC12STEBRO",
+      "series_ticker": "KXITFMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Maker BUY 1x Oscar Brown @ 70¢ Bid (0% fee, saved 2¢)"
+    },
+    {
+      "id": "trade_paper_1797087110463_w26uh_entry",
+      "position_id": "paper_1797087110463_w26uh",
+      "ts": "2026-12-12T14:51:50.464Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 1,
+      "price_cents": 72,
+      "fee_cents": 0,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 2,
+      "net_cash_impact_cents": -72,
+      "player_name": "Ryan Seggerman",
+      "opponent_name": "Manvydas Balciunas",
+      "tour_group": "ITF",
+      "market_ticker": "KXITFMATCH-26DEC12SEGBAL-SEG",
+      "event_ticker": "KXITFMATCH-26DEC12SEGBAL",
+      "series_ticker": "KXITFMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Maker BUY 1x Ryan Seggerman @ 72¢ Bid (0% fee, saved 2¢)"
+    },
+    {
+      "id": "trade_paper_1797087110463_uxtcc_entry",
+      "position_id": "paper_1797087110463_uxtcc",
+      "ts": "2026-12-12T14:51:50.464Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 1,
+      "price_cents": 74,
+      "fee_cents": 0,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 2,
+      "net_cash_impact_cents": -74,
+      "player_name": "Jan Kumstat",
+      "opponent_name": "Darwin Blanch",
+      "tour_group": "ATP",
+      "market_ticker": "KXATPMATCH-26DEC12KUMBLA-KUM",
+      "event_ticker": "KXATPMATCH-26DEC12KUMBLA",
+      "series_ticker": "KXATPMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Maker BUY 1x Jan Kumstat @ 74¢ Bid (0% fee, saved 2¢)"
+    },
+    {
+      "id": "trade_paper_1797087027465_obngo_entry",
+      "position_id": "paper_1797087027465_obngo",
+      "ts": "2026-12-12T14:50:27.466Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 2,
+      "price_cents": 70,
+      "fee_cents": 3,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "net_cash_impact_cents": -143,
+      "player_name": "Martin Landaluce",
+      "opponent_name": "Rei Sakamoto",
+      "tour_group": "ATP",
+      "market_ticker": "KXATPMATCH-26DEC12LANSAK-LAN",
+      "event_ticker": "KXATPMATCH-26DEC12LANSAK",
+      "series_ticker": "KXATPMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Market BUY 2x Martin Landaluce @ 70¢ Ask (3¢ taker fee)"
+    },
+    {
+      "id": "trade_paper_1797086219564_xvmo6_entry",
+      "position_id": "paper_1797086219564_xvmo6",
+      "ts": "2026-12-12T14:36:59.565Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 3,
+      "price_cents": 25,
+      "fee_cents": 4,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "net_cash_impact_cents": -79,
+      "player_name": "Federico Agustin Gomez",
+      "opponent_name": "Gonzalo Villanueva",
+      "tour_group": "Challenger",
+      "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-1-GOM",
+      "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-1",
+      "series_ticker": "KXATPCHALLENGERSETWINNER",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Market BUY 3x Federico Agustin Gomez @ 25¢ Ask (4¢ taker fee · spread paid)"
+    },
+    {
+      "id": "trade_paper_1797086141473_ihjap_entry",
+      "position_id": "paper_1797086141473_ihjap",
+      "ts": "2026-12-12T14:35:41.474Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 2,
+      "price_cents": 17,
+      "fee_cents": 2,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "net_cash_impact_cents": -36,
+      "player_name": "Anais Gabriel",
+      "opponent_name": "Victoria Rodriguez",
+      "tour_group": "ITF",
+      "market_ticker": "KXITFWMATCH-26DEC12GABROD-GAB",
+      "event_ticker": "KXITFWMATCH-26DEC12GABROD",
+      "series_ticker": "KXITFWMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Market BUY 2x Anais Gabriel @ 17¢ Ask (2¢ taker fee · spread paid)"
+    },
     {
       "id": "trade_paper_1797085471240_zk0zh_entry",
       "position_id": "paper_1797085471240_zk0zh",
@@ -48200,6 +48569,272 @@
       "cash_cents": 2531,
       "unrealized_cents": -22,
       "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:35:41.473Z",
+      "equity_cents": 2747,
+      "cash_cents": 2495,
+      "unrealized_cents": -24,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:35:53.582Z",
+      "equity_cents": 2749,
+      "cash_cents": 2495,
+      "unrealized_cents": -22,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:36:40.343Z",
+      "equity_cents": 2751,
+      "cash_cents": 2495,
+      "unrealized_cents": -20,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:36:59.564Z",
+      "equity_cents": 2740,
+      "cash_cents": 2416,
+      "unrealized_cents": -31,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:37:31.713Z",
+      "equity_cents": 2728,
+      "cash_cents": 2416,
+      "unrealized_cents": -43,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:42:22.869Z",
+      "equity_cents": 2682,
+      "cash_cents": 2416,
+      "unrealized_cents": -89,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:42:32.503Z",
+      "equity_cents": 2691,
+      "cash_cents": 2416,
+      "unrealized_cents": -80,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:42:58.923Z",
+      "equity_cents": 2694,
+      "cash_cents": 2416,
+      "unrealized_cents": -77,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:43:18.465Z",
+      "equity_cents": 2691,
+      "cash_cents": 2416,
+      "unrealized_cents": -80,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:44:06.410Z",
+      "equity_cents": 2693,
+      "cash_cents": 2416,
+      "unrealized_cents": -78,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:44:16.443Z",
+      "equity_cents": 2697,
+      "cash_cents": 2416,
+      "unrealized_cents": -74,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:44:26.448Z",
+      "equity_cents": 2699,
+      "cash_cents": 2416,
+      "unrealized_cents": -72,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:44:46.644Z",
+      "equity_cents": 2695,
+      "cash_cents": 2416,
+      "unrealized_cents": -76,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:44:56.714Z",
+      "equity_cents": 2692,
+      "cash_cents": 2416,
+      "unrealized_cents": -79,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:45:16.374Z",
+      "equity_cents": 2698,
+      "cash_cents": 2416,
+      "unrealized_cents": -73,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:45:37.859Z",
+      "equity_cents": 2700,
+      "cash_cents": 2416,
+      "unrealized_cents": -71,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:45:46.507Z",
+      "equity_cents": 2696,
+      "cash_cents": 2416,
+      "unrealized_cents": -75,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:46:06.608Z",
+      "equity_cents": 2699,
+      "cash_cents": 2416,
+      "unrealized_cents": -72,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:46:26.726Z",
+      "equity_cents": 2676,
+      "cash_cents": 2416,
+      "unrealized_cents": -95,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:46:46.659Z",
+      "equity_cents": 2687,
+      "cash_cents": 2416,
+      "unrealized_cents": -84,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:47:06.204Z",
+      "equity_cents": 2685,
+      "cash_cents": 2416,
+      "unrealized_cents": -86,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:47:17.531Z",
+      "equity_cents": 2673,
+      "cash_cents": 2416,
+      "unrealized_cents": -98,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:47:26.211Z",
+      "equity_cents": 2671,
+      "cash_cents": 2416,
+      "unrealized_cents": -100,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:47:36.878Z",
+      "equity_cents": 2674,
+      "cash_cents": 2416,
+      "unrealized_cents": -97,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:47:56.631Z",
+      "equity_cents": 2669,
+      "cash_cents": 2416,
+      "unrealized_cents": -102,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:48:06.682Z",
+      "equity_cents": 2689,
+      "cash_cents": 2416,
+      "unrealized_cents": -82,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:48:26.687Z",
+      "equity_cents": 2709,
+      "cash_cents": 2416,
+      "unrealized_cents": -62,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:48:46.734Z",
+      "equity_cents": 2712,
+      "cash_cents": 2416,
+      "unrealized_cents": -59,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:48:57.558Z",
+      "equity_cents": 2716,
+      "cash_cents": 2416,
+      "unrealized_cents": -55,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:49:06.562Z",
+      "equity_cents": 2724,
+      "cash_cents": 2416,
+      "unrealized_cents": -47,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:49:26.737Z",
+      "equity_cents": 2691,
+      "cash_cents": 2416,
+      "unrealized_cents": -80,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:49:46.557Z",
+      "equity_cents": 2679,
+      "cash_cents": 2416,
+      "unrealized_cents": -92,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:50:06.644Z",
+      "equity_cents": 2670,
+      "cash_cents": 2416,
+      "unrealized_cents": -101,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:50:27.465Z",
+      "equity_cents": 2659,
+      "cash_cents": 2273,
+      "unrealized_cents": -112,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:50:33.494Z",
+      "equity_cents": 2659,
+      "cash_cents": 2273,
+      "unrealized_cents": -112,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:50:39.305Z",
+      "equity_cents": 2726,
+      "cash_cents": 2273,
+      "unrealized_cents": -45,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:50:58.602Z",
+      "equity_cents": 2729,
+      "cash_cents": 2273,
+      "unrealized_cents": -42,
+      "realized_pnl_cents": -229
+    },
+    {
+      "ts": "2026-12-12T14:51:50.463Z",
+      "equity_cents": 2723,
+      "cash_cents": 2057,
+      "unrealized_cents": -48,
+      "realized_pnl_cents": -229
     }
   ],
   "archive_stats": {
@@ -48207,50 +48842,65 @@
     "archived_snapshots": 3,
     "archive_file": "data/paper_archive.jsonl"
   },
-  "last_tick_at": "2026-12-12T14:24:31.240Z",
-  "last_action_summary": "BUY NOW 2x Rocco Valente @ 20¢ Ask (3¢ fee, Target 26¢) | BUY NOW 1x Mariella Thamm @ 87¢ Ask (1¢ fee, Target 93¢)",
+  "last_tick_at": "2026-12-12T14:51:50.463Z",
+  "last_action_summary": "MAKER BUY 1x Jan Kumstat @ 74¢ Bid (0¢ fee, hold to settlement) | MAKER BUY 1x Ryan Seggerman @ 72¢ Bid (0¢ fee, hold to settlement) | MAKER BUY 1x Oscar Brown @ 70¢ Bid (0¢ fee, hold to settlement)",
   "series_activity": {
-    "KXITFMATCH": "2026-12-11T06:44:47.980Z",
-    "KXITFWMATCH": "2026-12-11T06:44:47.980Z",
-    "KXWTTTEAMMATCH": "2026-12-11T06:44:47.980Z",
-    "KXTENNISEXHIBITION": "2026-12-11T06:44:47.980Z",
-    "KXATPCHALLENGERMATCH": "2026-12-11T06:45:32.369Z",
-    "KXATPMATCH": "2026-12-11T06:45:32.369Z",
-    "KXITFWDOUBLES": "2026-12-11T06:45:32.369Z",
-    "KXATPCHALLENGERDOUBLES": "2026-12-11T06:45:32.369Z",
-    "KXITFDOUBLES": "2026-12-11T06:45:32.369Z",
-    "KXATPSETWINNER": "2026-12-11T06:45:32.369Z",
-    "KXATPNOVAK25": "2026-12-11T07:05:33.446Z",
-    "KXATPT5RANK": "2026-12-11T07:10:26.810Z"
+    "KXITFMATCH": "2026-12-12T14:42:22.925Z",
+    "KXITFWMATCH": "2026-12-12T14:42:22.925Z",
+    "KXWTTTEAMMATCH": "2026-12-12T14:42:22.925Z",
+    "KXTENNISEXHIBITION": "2026-12-12T14:42:22.925Z",
+    "KXATPCHALLENGERMATCH": "2026-12-12T14:42:22.925Z",
+    "KXATPMATCH": "2026-12-12T14:42:22.925Z",
+    "KXITFWDOUBLES": "2026-12-12T14:42:22.925Z",
+    "KXATPCHALLENGERDOUBLES": "2026-12-12T14:42:22.925Z",
+    "KXITFDOUBLES": "2026-12-12T14:42:22.925Z",
+    "KXATPSETWINNER": "2026-12-12T14:42:22.925Z",
+    "KXATPNOVAK25": "2026-12-12T14:42:22.925Z",
+    "KXATPT5RANK": "2026-12-12T14:42:22.925Z",
+    "KXATPCHALLENGERSETWINNER": "2026-12-12T14:42:22.925Z",
+    "KXWTA": "2026-12-12T14:42:22.925Z",
+    "KXATP": "2026-12-12T14:42:22.925Z",
+    "KXPLAYERDEAL": "2026-12-12T14:42:22.925Z",
+    "KXATPCOMPETE": "2026-12-12T14:42:22.925Z",
+    "KXATP1RANK": "2026-12-12T14:42:22.925Z",
+    "KXWTACOMPETE": "2026-12-12T14:42:22.925Z",
+    "KXATPRETIRE": "2026-12-12T14:42:22.925Z",
+    "KXWTA1RANK": "2026-12-12T14:42:22.925Z",
+    "KXWTATOURNWIN": "2026-12-12T14:42:22.925Z",
+    "KXWTAGRANDSLAM": "2026-12-12T14:42:22.925Z",
+    "KXGRANDSLAM": "2026-12-12T14:42:22.925Z",
+    "KXATPWTA": "2026-12-12T14:42:22.925Z",
+    "KXSINNERFINISH": "2026-12-12T14:42:22.925Z",
+    "KXATPGRANDSLAM": "2026-12-12T14:42:22.925Z"
   },
   "futures_board": {
-    "updated_at": "2026-12-12T14:24:24.241Z",
+    "updated_at": "2026-12-12T14:51:42.777Z",
     "series_refreshed_at": {
-      "KXATPNOVAK25": "2026-12-12T14:24:24.241Z",
-      "KXATPT5RANK": "2026-12-12T14:24:24.241Z",
-      "KXAOMENSINGLES": "2026-12-12T14:24:24.241Z",
-      "KXAOWOMEN": "2026-12-12T14:24:24.241Z",
-      "KXFOMENSINGLES": "2026-12-12T14:24:24.241Z",
-      "KXFOWOMEN": "2026-12-12T14:24:24.241Z",
-      "KXWMENSINGLES": "2026-12-12T14:24:24.241Z",
-      "KXWIMWOMEN": "2026-12-12T14:24:24.241Z",
-      "KXUSOMENSINGLES": "2026-12-12T14:24:24.241Z",
-      "KXUSOWOMENSINGLES": "2026-12-12T14:24:24.241Z",
-      "KXATPGRANDSLAMFIELD": "2026-12-12T14:24:24.241Z",
-      "KXGRANDSLAM": "2026-12-12T14:24:24.241Z",
-      "KXATP": "2026-12-12T14:24:24.241Z",
-      "KXWTA": "2026-12-12T14:24:24.241Z",
-      "KXATPWTA": "2026-12-12T14:24:24.241Z",
-      "KXATPGRANDSLAM": "2026-12-12T14:24:24.241Z",
-      "KXWTAGRANDSLAM": "2026-12-12T14:24:24.241Z",
-      "KXATP1RANK": "2026-12-12T14:24:24.241Z",
-      "KXWTA1RANK": "2026-12-12T14:24:24.241Z",
-      "KXATPRETIRE": "2026-12-12T14:24:24.241Z",
-      "KXATPCOMPETE": "2026-12-12T14:24:24.241Z",
-      "KXWTACOMPETE": "2026-12-12T14:24:24.241Z",
-      "KXWTATOURNWIN": "2026-12-12T14:24:24.241Z",
-      "KXPLAYERDEAL": "2026-12-12T14:24:24.241Z",
-      "KXSINNERFINISH": "2026-12-12T14:24:24.241Z"
+      "KXATPNOVAK25": "2026-12-12T14:50:30.944Z",
+      "KXATPT5RANK": "2026-12-12T14:50:30.944Z",
+      "KXAOMENSINGLES": "2026-12-12T14:50:30.944Z",
+      "KXAOWOMEN": "2026-12-12T14:50:30.944Z",
+      "KXFOMENSINGLES": "2026-12-12T14:50:30.944Z",
+      "KXFOWOMEN": "2026-12-12T14:50:30.944Z",
+      "KXWMENSINGLES": "2026-12-12T14:50:30.944Z",
+      "KXWIMWOMEN": "2026-12-12T14:50:30.944Z",
+      "KXUSOMENSINGLES": "2026-12-12T14:50:30.944Z",
+      "KXUSOWOMENSINGLES": "2026-12-12T14:50:30.944Z",
+      "KXATPGRANDSLAMFIELD": "2026-12-12T14:50:30.944Z",
+      "KXGRANDSLAM": "2026-12-12T14:50:30.944Z",
+      "KXATP": "2026-12-12T14:50:30.944Z",
+      "KXWTA": "2026-12-12T14:50:30.944Z",
+      "KXATPWTA": "2026-12-12T14:50:30.944Z",
+      "KXATPGRANDSLAM": "2026-12-12T14:50:30.944Z",
+      "KXWTAGRANDSLAM": "2026-12-12T14:50:30.944Z",
+      "KXATP1RANK": "2026-12-12T14:50:30.944Z",
+      "KXWTA1RANK": "2026-12-12T14:50:30.944Z",
+      "KXATPRETIRE": "2026-12-12T14:50:30.944Z",
+      "KXATPCOMPETE": "2026-12-12T14:50:30.944Z",
+      "KXWTACOMPETE": "2026-12-12T14:50:30.944Z",
+      "KXWTATOURNWIN": "2026-12-12T14:50:30.944Z",
+      "KXPLAYERDEAL": "2026-12-12T14:50:30.944Z",
+      "KXSINNERFINISH": "2026-12-12T14:50:30.944Z"
     },
     "events": [
       {
@@ -49065,15 +49715,15 @@
             "no_sub_title": "Martin Landaluce",
             "status": "active",
             "result": "",
-            "yes_bid": 39,
-            "yes_ask": 53,
-            "no_bid": 47,
-            "no_ask": 61,
+            "yes_bid": 37,
+            "yes_ask": 56,
+            "no_bid": 44,
+            "no_ask": 63,
             "last_price": 42,
             "previous_price": 49,
             "price_delta": -7,
-            "yes_bid_size": 1,
-            "yes_ask_size": 34,
+            "yes_bid_size": 7.2,
+            "yes_ask_size": 18,
             "volume": 1102.98,
             "volume_24h": 182.84,
             "open_interest": 1030.52,
@@ -49094,14 +49744,14 @@
             "no_sub_title": "Jan Kumstat",
             "status": "active",
             "result": "",
-            "yes_bid": 33,
+            "yes_bid": 29,
             "yes_ask": 41,
             "no_bid": 59,
-            "no_ask": 67,
+            "no_ask": 71,
             "last_price": 42,
             "previous_price": 47,
             "price_delta": -5,
-            "yes_bid_size": 2,
+            "yes_bid_size": 18.51,
             "yes_ask_size": 5,
             "volume": 500.04,
             "volume_24h": 168.21,
@@ -49153,14 +49803,14 @@
             "status": "active",
             "result": "",
             "yes_bid": 7,
-            "yes_ask": 21,
-            "no_bid": 79,
+            "yes_ask": 25,
+            "no_bid": 75,
             "no_ask": 93,
             "last_price": 8,
             "previous_price": 4,
             "price_delta": 4,
             "yes_bid_size": 2,
-            "yes_ask_size": 1,
+            "yes_ask_size": 5,
             "volume": 58.32,
             "volume_24h": 43.31,
             "open_interest": 44.01,
@@ -50040,7 +50690,7 @@
         "sub_title": "2027 French Open Men's Singles",
         "strike_date": null,
         "last_updated_ts": "2026-11-30T23:32:12.260209Z",
-        "total_volume": 4268.860000000001,
+        "total_volume": 4339.46,
         "total_volume_24h": 85.6,
         "total_open_interest": 2743.8500000000013,
         "markets": [
@@ -50058,12 +50708,12 @@
             "yes_ask": 36,
             "no_bid": 64,
             "no_ask": 67,
-            "last_price": 37,
+            "last_price": 33,
             "previous_price": 55,
-            "price_delta": -18,
-            "yes_bid_size": 555,
+            "price_delta": -22,
+            "yes_bid_size": 484.4,
             "yes_ask_size": 5,
-            "volume": 2439.86,
+            "volume": 2510.46,
             "volume_24h": 85.6,
             "open_interest": 1315.51,
             "open_time": "2026-09-14T18:30:00Z",
@@ -51623,14 +52273,14 @@
             "no_sub_title": "Carlos Alcaraz",
             "status": "active",
             "result": "",
-            "yes_bid": 29,
+            "yes_bid": 30,
             "yes_ask": 46,
             "no_bid": 54,
-            "no_ask": 71,
+            "no_ask": 70,
             "last_price": 46,
             "previous_price": 46,
             "price_delta": 0,
-            "yes_bid_size": 9.3,
+            "yes_bid_size": 20,
             "yes_ask_size": 24.74,
             "volume": 1110.59,
             "volume_24h": 0,
@@ -51682,8 +52332,8 @@
             "status": "active",
             "result": "",
             "yes_bid": 5,
-            "yes_ask": 36,
-            "no_bid": 64,
+            "yes_ask": 37,
+            "no_bid": 63,
             "no_ask": 95,
             "last_price": 29,
             "previous_price": 29,
@@ -55329,14 +55979,14 @@
             "status": "active",
             "result": "",
             "yes_bid": 6,
-            "yes_ask": 13,
-            "no_bid": 87,
+            "yes_ask": 12,
+            "no_bid": 88,
             "no_ask": 94,
             "last_price": 6,
             "previous_price": 6,
             "price_delta": 0,
             "yes_bid_size": 154,
-            "yes_ask_size": 10.51,
+            "yes_ask_size": 326,
             "volume": 267.13,
             "volume_24h": 0,
             "open_interest": 45.74,
@@ -61704,14 +62354,14 @@
             "no_sub_title": "Nick Kyrgios",
             "status": "active",
             "result": "",
-            "yes_bid": 57,
+            "yes_bid": 58,
             "yes_ask": 66,
             "no_bid": 34,
-            "no_ask": 43,
+            "no_ask": 42,
             "last_price": 64,
             "previous_price": 55,
             "price_delta": 9,
-            "yes_bid_size": 5,
+            "yes_bid_size": 3,
             "yes_ask_size": 200,
             "volume": 176.36,
             "volume_24h": 112.62,
@@ -61812,6 +62462,51 @@
             "settlement_ts": null,
             "updated_time": "2026-12-02T17:15:00.60557Z",
             "rules_primary": "If Serena Williams competes in the 2027 Australian Open main draw originally scheduled for January 17–31, 2027 (at least one competitive point in official senior singles, doubles or mixed doubles), then the market resolves to Yes."
+          }
+        ],
+        "auto_prediction": null
+      },
+      {
+        "event_ticker": "KXWTATOURNWIN-26",
+        "series_ticker": "KXWTATOURNWIN",
+        "series_title": "Will player win tournament",
+        "tour_group": "Grand Slam & Futures",
+        "title": "Serena Williams to Win a Tournament in 2026",
+        "sub_title": "Serena Williams - 2026",
+        "strike_date": null,
+        "last_updated_ts": "2026-11-30T23:34:36.959075Z",
+        "total_volume": 10668.13,
+        "total_volume_24h": 0,
+        "total_open_interest": 5611.77,
+        "markets": [
+          {
+            "ticker": "KXWTATOURNWIN-26-Y",
+            "event_ticker": "KXWTATOURNWIN-26",
+            "series_ticker": "KXWTATOURNWIN",
+            "title": "Will Serena Williams win a WTA tournament in 2026?",
+            "subtitle": "Yes",
+            "yes_sub_title": "Yes",
+            "no_sub_title": "Yes",
+            "status": "active",
+            "result": "",
+            "yes_bid": 0,
+            "yes_ask": 2,
+            "no_bid": 98,
+            "no_ask": 100,
+            "last_price": 2,
+            "previous_price": 2,
+            "price_delta": 0,
+            "yes_bid_size": 0,
+            "yes_ask_size": 4999.8,
+            "volume": 10668.13,
+            "volume_24h": 0,
+            "open_interest": 5611.77,
+            "open_time": "2026-06-10T15:30:00Z",
+            "close_time": "2027-01-15T15:00:00Z",
+            "expected_expiration_time": "2027-01-01T15:00:00Z",
+            "settlement_ts": null,
+            "updated_time": "2026-11-30T23:34:36.965311Z",
+            "rules_primary": "If Serena Williams wins any WTA Tournament (including singles and doubles) in 2026, then the market resolves to Yes."
           }
         ],
         "auto_prediction": null
@@ -62050,59 +62745,1193 @@
           }
         ],
         "auto_prediction": null
-      },
-      {
-        "event_ticker": "KXWTATOURNWIN-26",
-        "series_ticker": "KXWTATOURNWIN",
-        "series_title": "Will player win tournament",
-        "tour_group": "Grand Slam & Futures",
-        "title": "Serena Williams to Win a Tournament in 2026",
-        "sub_title": "Serena Williams - 2026",
-        "strike_date": null,
-        "last_updated_ts": "2026-11-30T23:34:36.959075Z",
-        "total_volume": 10668.13,
-        "total_volume_24h": 0,
-        "total_open_interest": 5611.77,
-        "markets": [
-          {
-            "ticker": "KXWTATOURNWIN-26-Y",
-            "event_ticker": "KXWTATOURNWIN-26",
-            "series_ticker": "KXWTATOURNWIN",
-            "title": "Will Serena Williams win a WTA tournament in 2026?",
-            "subtitle": "Yes",
-            "yes_sub_title": "Yes",
-            "no_sub_title": "Yes",
-            "status": "active",
-            "result": "",
-            "yes_bid": 0,
-            "yes_ask": 2,
-            "no_bid": 98,
-            "no_ask": 100,
-            "last_price": 2,
-            "previous_price": 2,
-            "price_delta": 0,
-            "yes_bid_size": 0,
-            "yes_ask_size": 4999.8,
-            "volume": 10668.13,
-            "volume_24h": 0,
-            "open_interest": 5611.77,
-            "open_time": "2026-06-10T15:30:00Z",
-            "close_time": "2027-01-15T15:00:00Z",
-            "expected_expiration_time": "2027-01-01T15:00:00Z",
-            "settlement_ts": null,
-            "updated_time": "2026-11-30T23:34:36.965311Z",
-            "rules_primary": "If Serena Williams wins any WTA Tournament (including singles and doubles) in 2026, then the market resolves to Yes."
-          }
-        ],
-        "auto_prediction": null
       }
     ]
   },
-  "updated_at": "2026-12-12T14:24:31.250Z",
+  "updated_at": "2026-12-12T14:51:50.649Z",
   "arbitrage_stats": {
-    "total_detected": 1,
+    "total_detected": 43,
     "total_executed": 0,
     "total_profit_cents": 0,
     "active_opportunities": []
+  },
+  "market_history_saved_at": "2026-12-12T14:51:50.629Z",
+  "scan_history": [
+    {
+      "at": "2026-12-12T14:51:50.647Z",
+      "source": "request",
+      "events": 143,
+      "markets": 231,
+      "gate_passing": 6,
+      "proposed": 0,
+      "placed": 3
+    },
+    {
+      "at": "2026-12-12T14:50:50.526Z",
+      "source": "request",
+      "events": 143,
+      "markets": 231,
+      "gate_passing": 2,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:50:39.936Z",
+      "source": "request",
+      "events": 143,
+      "markets": 231,
+      "gate_passing": 2,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:50:33.427Z",
+      "source": "request",
+      "events": 143,
+      "markets": 232,
+      "gate_passing": 2,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:50:27.513Z",
+      "source": "request",
+      "events": 143,
+      "markets": 232,
+      "gate_passing": 2,
+      "proposed": 0,
+      "placed": 1
+    },
+    {
+      "at": "2026-12-12T14:48:05.440Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 7,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:47:28.879Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 7,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:47:08.881Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 7,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:47:04.418Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 7,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:46:58.911Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 7,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:46:16.382Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 8,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:45:54.627Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 8,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:44:57.103Z",
+      "source": "request",
+      "events": 143,
+      "markets": 233,
+      "gate_passing": 8,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:43:43.323Z",
+      "source": "request",
+      "events": 143,
+      "markets": 234,
+      "gate_passing": 9,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:42:52.909Z",
+      "source": "request",
+      "events": 143,
+      "markets": 234,
+      "gate_passing": 9,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:42:48.289Z",
+      "source": "request",
+      "events": 143,
+      "markets": 234,
+      "gate_passing": 9,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:42:44.832Z",
+      "source": "request",
+      "events": 143,
+      "markets": 234,
+      "gate_passing": 11,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:42:30.535Z",
+      "source": "request",
+      "events": 138,
+      "markets": 224,
+      "gate_passing": 12,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:42:27.460Z",
+      "source": "request",
+      "events": 138,
+      "markets": 224,
+      "gate_passing": 12,
+      "proposed": 0,
+      "placed": 0
+    },
+    {
+      "at": "2026-12-12T14:42:22.924Z",
+      "source": "request",
+      "events": 138,
+      "markets": 224,
+      "gate_passing": 12,
+      "proposed": 0,
+      "placed": 0
+    }
+  ],
+  "last_scan_gate": {
+    "at": "2026-12-12T14:51:50.647Z",
+    "floor": 68,
+    "rows": [
+      {
+        "event_ticker": "KXATPCHALLENGERMATCH-26DEC12VILGOM",
+        "market_ticker": "KXATPCHALLENGERMATCH-26DEC12VILGOM-GOM",
+        "fair_prob": 27.9,
+        "blocker": "confidence-27.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12TONRIV",
+        "market_ticker": "KXITFWMATCH-26DEC12TONRIV-RIV",
+        "fair_prob": 3.8,
+        "blocker": "confidence-3.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12TORMAS",
+        "market_ticker": "KXITFMATCH-26DEC12TORMAS-MAS",
+        "fair_prob": 2.7,
+        "blocker": "confidence-2.7-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERMATCH-26DEC12CAZGAD",
+        "market_ticker": "KXATPCHALLENGERMATCH-26DEC12CAZGAD-GAD",
+        "fair_prob": 7.1,
+        "blocker": "confidence-7.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12SPAVAVMACMAR",
+        "market_ticker": "KXITFDOUBLES-26DEC12SPAVAVMACMAR-MACMAR",
+        "fair_prob": 18.2,
+        "blocker": "confidence-18.2-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12PERRAHBARCAR",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12PERRAHBARCAR-BARCAR",
+        "fair_prob": 51.6,
+        "blocker": "confidence-51.6-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12PERRAHBARCAR",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12PERRAHBARCAR-PERRAH",
+        "fair_prob": 48.4,
+        "blocker": "confidence-48.4-below-68"
+      },
+      {
+        "event_ticker": "KXATPMATCH-26DEC12LANSAK",
+        "market_ticker": "KXATPMATCH-26DEC12LANSAK-SAK",
+        "fair_prob": 24.1,
+        "blocker": "confidence-24.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12VALALE",
+        "market_ticker": "KXITFMATCH-26DEC12VALALE-VAL",
+        "fair_prob": 20.5,
+        "blocker": "confidence-20.5-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERMATCH-26DEC12ALVALVA",
+        "market_ticker": "KXATPCHALLENGERMATCH-26DEC12ALVALVA-ALV",
+        "fair_prob": 31.7,
+        "blocker": "confidence-31.7-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12CAZGAD-1",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12CAZGAD-1-GAD",
+        "fair_prob": 8,
+        "blocker": "confidence-8-below-68"
+      },
+      {
+        "event_ticker": "KXATPMATCH-26DEC12KUMBLA",
+        "market_ticker": "KXATPMATCH-26DEC12KUMBLA-BLA",
+        "fair_prob": 24.4,
+        "blocker": "confidence-24.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12VOGELA",
+        "market_ticker": "KXITFWMATCH-26DEC12VOGELA-VOG",
+        "fair_prob": 52.9,
+        "blocker": "confidence-52.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12VOGELA",
+        "market_ticker": "KXITFWMATCH-26DEC12VOGELA-ELA",
+        "fair_prob": 47.1,
+        "blocker": "confidence-47.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12KARVRBMOLPOK",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12KARVRBMOLPOK-MOLPOK",
+        "fair_prob": 5.1,
+        "blocker": "confidence-5.1-below-68"
+      },
+      {
+        "event_ticker": "KXTENNISEXHIBITION-26DEC12AUGBOR",
+        "market_ticker": "KXTENNISEXHIBITION-26DEC12AUGBOR-BOR",
+        "fair_prob": 8.4,
+        "blocker": "confidence-8.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12BOCCON",
+        "market_ticker": "KXITFMATCH-26DEC12BOCCON-CON",
+        "fair_prob": 51.6,
+        "blocker": "confidence-51.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12BOCCON",
+        "market_ticker": "KXITFMATCH-26DEC12BOCCON-BOC",
+        "fair_prob": 48.4,
+        "blocker": "confidence-48.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12GABROD",
+        "market_ticker": "KXITFWMATCH-26DEC12GABROD-GAB",
+        "fair_prob": 19.8,
+        "blocker": "confidence-19.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12DREALU",
+        "market_ticker": "KXITFMATCH-26DEC12DREALU-DRE",
+        "fair_prob": 57.6,
+        "blocker": "confidence-57.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12DREALU",
+        "market_ticker": "KXITFMATCH-26DEC12DREALU-ALU",
+        "fair_prob": 42.4,
+        "blocker": "confidence-42.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12HUXTEI",
+        "market_ticker": "KXITFWMATCH-26DEC12HUXTEI-HUX",
+        "fair_prob": 55.6,
+        "blocker": "confidence-55.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12HUXTEI",
+        "market_ticker": "KXITFWMATCH-26DEC12HUXTEI-TEI",
+        "fair_prob": 44.4,
+        "blocker": "confidence-44.4-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-2-VIL",
+        "fair_prob": 57.1,
+        "blocker": "confidence-57.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12VILGOM-2-GOM",
+        "fair_prob": 42.9,
+        "blocker": "confidence-42.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12KORTHA",
+        "market_ticker": "KXITFWMATCH-26DEC12KORTHA-KOR",
+        "fair_prob": 12.1,
+        "blocker": "confidence-12.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERMATCH-26DEC12ROCSTO",
+        "market_ticker": "KXATPCHALLENGERMATCH-26DEC12ROCSTO-STO",
+        "fair_prob": 21,
+        "blocker": "confidence-21-below-68"
+      },
+      {
+        "event_ticker": "KXWTTTEAMMATCH-14DEC26TORFLA",
+        "market_ticker": "KXWTTTEAMMATCH-14DEC26TORFLA-TOR",
+        "fair_prob": 54.7,
+        "blocker": "confidence-54.7-below-68"
+      },
+      {
+        "event_ticker": "KXWTTTEAMMATCH-14DEC26TORFLA",
+        "market_ticker": "KXWTTTEAMMATCH-14DEC26TORFLA-FLA",
+        "fair_prob": 45.3,
+        "blocker": "confidence-45.3-below-68"
+      },
+      {
+        "event_ticker": "KXWTTTEAMMATCH-15DEC26NYFLA",
+        "market_ticker": "KXWTTTEAMMATCH-15DEC26NYFLA-FLA",
+        "fair_prob": 53.2,
+        "blocker": "confidence-53.2-below-68"
+      },
+      {
+        "event_ticker": "KXWTTTEAMMATCH-15DEC26NYFLA",
+        "market_ticker": "KXWTTTEAMMATCH-15DEC26NYFLA-NY",
+        "fair_prob": 46.8,
+        "blocker": "confidence-46.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12SEGBAL",
+        "market_ticker": "KXITFMATCH-26DEC12SEGBAL-BAL",
+        "fair_prob": 26.2,
+        "blocker": "confidence-26.2-below-68"
+      },
+      {
+        "event_ticker": "KXTENNISEXHIBITION-26DEC12RUNBUB",
+        "market_ticker": "KXTENNISEXHIBITION-26DEC12RUNBUB-BUB",
+        "fair_prob": 27.6,
+        "blocker": "confidence-27.6-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERMATCH-26DEC12ANDAMB",
+        "market_ticker": "KXATPCHALLENGERMATCH-26DEC12ANDAMB-AND",
+        "fair_prob": 58.5,
+        "blocker": "confidence-58.5-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERMATCH-26DEC12ANDAMB",
+        "market_ticker": "KXATPCHALLENGERMATCH-26DEC12ANDAMB-AMB",
+        "fair_prob": 41.5,
+        "blocker": "confidence-41.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12STEBRO",
+        "market_ticker": "KXITFMATCH-26DEC12STEBRO-STE",
+        "fair_prob": 29,
+        "blocker": "confidence-29-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12SHESLAOVEPOU",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12SHESLAOVEPOU-OVEPOU",
+        "fair_prob": 57.6,
+        "blocker": "confidence-57.6-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12SHESLAOVEPOU",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12SHESLAOVEPOU-SHESLA",
+        "fair_prob": 42.4,
+        "blocker": "confidence-42.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12NANPLUIGNKAP",
+        "market_ticker": "KXITFDOUBLES-26DEC12NANPLUIGNKAP-NANPLU",
+        "fair_prob": 52.6,
+        "blocker": "confidence-52.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12NANPLUIGNKAP",
+        "market_ticker": "KXITFDOUBLES-26DEC12NANPLUIGNKAP-IGNKAP",
+        "fair_prob": 47.4,
+        "blocker": "confidence-47.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12GATRUS",
+        "market_ticker": "KXITFWMATCH-26DEC12GATRUS-RUS",
+        "fair_prob": 60.3,
+        "blocker": "confidence-60.3-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12GATRUS",
+        "market_ticker": "KXITFWMATCH-26DEC12GATRUS-GAT",
+        "fair_prob": 39.7,
+        "blocker": "confidence-39.7-below-68"
+      },
+      {
+        "event_ticker": "KXTENNISEXHIBITION-26DEC12NAKRUB",
+        "market_ticker": "KXTENNISEXHIBITION-26DEC12NAKRUB-RUB",
+        "fair_prob": 30.1,
+        "blocker": "confidence-30.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPSETWINNER-26DEC12KUMBLA-1",
+        "market_ticker": "KXATPSETWINNER-26DEC12KUMBLA-1-BLA",
+        "fair_prob": 31.9,
+        "blocker": "confidence-31.9-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-1",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-1-AND",
+        "fair_prob": 54.6,
+        "blocker": "confidence-54.6-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-1",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-1-AMB",
+        "fair_prob": 45.4,
+        "blocker": "confidence-45.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12NISDAS",
+        "market_ticker": "KXITFWMATCH-26DEC12NISDAS-NIS",
+        "fair_prob": 63.1,
+        "blocker": "confidence-63.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12NISDAS",
+        "market_ticker": "KXITFWMATCH-26DEC12NISDAS-DAS",
+        "fair_prob": 36.9,
+        "blocker": "confidence-36.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13LEERAJ",
+        "market_ticker": "KXITFMATCH-26DEC13LEERAJ-RAJ",
+        "fair_prob": 6,
+        "blocker": "confidence-6-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12OHXOGU",
+        "market_ticker": "KXITFMATCH-26DEC12OHXOGU-OGU",
+        "fair_prob": 51.4,
+        "blocker": "confidence-51.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12OHXOGU",
+        "market_ticker": "KXITFMATCH-26DEC12OHXOGU-OHX",
+        "fair_prob": 48.6,
+        "blocker": "confidence-48.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12STAKOT",
+        "market_ticker": "KXITFMATCH-26DEC12STAKOT-KOT",
+        "fair_prob": 5.1,
+        "blocker": "confidence-5.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPSETWINNER-26DEC12LANSAK-1",
+        "market_ticker": "KXATPSETWINNER-26DEC12LANSAK-1-SAK",
+        "fair_prob": 31.5,
+        "blocker": "confidence-31.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12NAIITO",
+        "market_ticker": "KXITFWMATCH-26DEC12NAIITO-NAI",
+        "fair_prob": 29.9,
+        "blocker": "confidence-29.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12LOPCHA",
+        "market_ticker": "KXITFWMATCH-26DEC12LOPCHA-CHA",
+        "fair_prob": 13,
+        "blocker": "confidence-13-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12LOZYAN",
+        "market_ticker": "KXITFWMATCH-26DEC12LOZYAN-LOZ",
+        "fair_prob": 5.9,
+        "blocker": "confidence-5.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12KIMYAN",
+        "market_ticker": "KXITFWMATCH-26DEC12KIMYAN-KIM",
+        "fair_prob": 9.7,
+        "blocker": "confidence-9.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12UKINAK",
+        "market_ticker": "KXITFWMATCH-26DEC12UKINAK-UKI",
+        "fair_prob": 14.9,
+        "blocker": "confidence-14.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12SHAGAN",
+        "market_ticker": "KXITFMATCH-26DEC12SHAGAN-GAN",
+        "fair_prob": 56.8,
+        "blocker": "confidence-56.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12SHAGAN",
+        "market_ticker": "KXITFMATCH-26DEC12SHAGAN-SHA",
+        "fair_prob": 43.2,
+        "blocker": "confidence-43.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12GALOSA",
+        "market_ticker": "KXITFWMATCH-26DEC12GALOSA-GAL",
+        "fair_prob": 28.2,
+        "blocker": "confidence-28.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12ZAMPIE",
+        "market_ticker": "KXITFMATCH-26DEC12ZAMPIE-PIE",
+        "fair_prob": 57.3,
+        "blocker": "confidence-57.3-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12ZAMPIE",
+        "market_ticker": "KXITFMATCH-26DEC12ZAMPIE-ZAM",
+        "fair_prob": 42.7,
+        "blocker": "confidence-42.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12MCKSCH",
+        "market_ticker": "KXITFWMATCH-26DEC12MCKSCH-SCH",
+        "fair_prob": 16.8,
+        "blocker": "confidence-16.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12TRAWAN",
+        "market_ticker": "KXITFWMATCH-26DEC12TRAWAN-TRA",
+        "fair_prob": 59,
+        "blocker": "confidence-59-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12TRAWAN",
+        "market_ticker": "KXITFWMATCH-26DEC12TRAWAN-WAN",
+        "fair_prob": 41,
+        "blocker": "confidence-41-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12KONMEDHRDMEL",
+        "market_ticker": "KXITFWDOUBLES-26DEC12KONMEDHRDMEL-HRDMEL",
+        "fair_prob": 17.2,
+        "blocker": "confidence-17.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12KOHLOP",
+        "market_ticker": "KXITFMATCH-26DEC12KOHLOP-KOH",
+        "fair_prob": 58.2,
+        "blocker": "confidence-58.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12KOHLOP",
+        "market_ticker": "KXITFMATCH-26DEC12KOHLOP-LOP",
+        "fair_prob": 41.8,
+        "blocker": "confidence-41.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12KOSSWA",
+        "market_ticker": "KXITFWMATCH-26DEC12KOSSWA-SWA",
+        "fair_prob": 6.2,
+        "blocker": "confidence-6.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12SODLEE",
+        "market_ticker": "KXITFWMATCH-26DEC12SODLEE-SOD",
+        "fair_prob": 6.6,
+        "blocker": "confidence-6.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12ATKBRA",
+        "market_ticker": "KXITFMATCH-26DEC12ATKBRA-ATK",
+        "fair_prob": 17.2,
+        "blocker": "confidence-17.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12HARTRA",
+        "market_ticker": "KXITFWMATCH-26DEC12HARTRA-HAR",
+        "fair_prob": 25.5,
+        "blocker": "confidence-25.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12REDCUI",
+        "market_ticker": "KXITFWMATCH-26DEC12REDCUI-RED",
+        "fair_prob": 54.7,
+        "blocker": "confidence-54.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12REDCUI",
+        "market_ticker": "KXITFWMATCH-26DEC12REDCUI-CUI",
+        "fair_prob": 45.3,
+        "blocker": "confidence-45.3-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12HAXZHO",
+        "market_ticker": "KXITFWMATCH-26DEC12HAXZHO-ZHO",
+        "fair_prob": 23.2,
+        "blocker": "confidence-23.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12SIMSTEMCKNAK",
+        "market_ticker": "KXITFWDOUBLES-26DEC12SIMSTEMCKNAK-MCKNAK",
+        "fair_prob": 29.6,
+        "blocker": "confidence-29.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13SAKTHA",
+        "market_ticker": "KXITFMATCH-26DEC13SAKTHA-THA",
+        "fair_prob": 5.6,
+        "blocker": "confidence-5.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13TREVIS",
+        "market_ticker": "KXITFMATCH-26DEC13TREVIS-TRE",
+        "fair_prob": 6.6,
+        "blocker": "confidence-6.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12CHEONG",
+        "market_ticker": "KXITFWMATCH-26DEC12CHEONG-ONG",
+        "fair_prob": 23.1,
+        "blocker": "confidence-23.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12RUSTIU",
+        "market_ticker": "KXITFWMATCH-26DEC12RUSTIU-TIU",
+        "fair_prob": 10,
+        "blocker": "confidence-10-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12NGXLIX",
+        "market_ticker": "KXITFMATCH-26DEC12NGXLIX-NGX",
+        "fair_prob": 13.7,
+        "blocker": "confidence-13.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13HANNIE",
+        "market_ticker": "KXITFWMATCH-26DEC13HANNIE-NIE",
+        "fair_prob": 12,
+        "blocker": "confidence-12-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12PISMAT",
+        "market_ticker": "KXITFWMATCH-26DEC12PISMAT-PIS",
+        "fair_prob": 11,
+        "blocker": "confidence-11-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12AILRIVCANGAR",
+        "market_ticker": "KXITFWDOUBLES-26DEC12AILRIVCANGAR-CANGAR",
+        "fair_prob": 60.9,
+        "blocker": "confidence-60.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12AILRIVCANGAR",
+        "market_ticker": "KXITFWDOUBLES-26DEC12AILRIVCANGAR-AILRIV",
+        "fair_prob": 39.1,
+        "blocker": "confidence-39.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12MATRAD",
+        "market_ticker": "KXITFMATCH-26DEC12MATRAD-RAD",
+        "fair_prob": 6.2,
+        "blocker": "confidence-6.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12CHOCHA",
+        "market_ticker": "KXITFWMATCH-26DEC12CHOCHA-CHA",
+        "fair_prob": 20.2,
+        "blocker": "confidence-20.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13ZAPNAK",
+        "market_ticker": "KXITFMATCH-26DEC13ZAPNAK-NAK",
+        "fair_prob": 50,
+        "blocker": "confidence-50-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13ZAPNAK",
+        "market_ticker": "KXITFMATCH-26DEC13ZAPNAK-ZAP",
+        "fair_prob": 50,
+        "blocker": "confidence-50-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13NITJEO",
+        "market_ticker": "KXITFMATCH-26DEC13NITJEO-NIT",
+        "fair_prob": 5.5,
+        "blocker": "confidence-5.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12SRIMES",
+        "market_ticker": "KXITFWMATCH-26DEC12SRIMES-SRI",
+        "fair_prob": 17.5,
+        "blocker": "confidence-17.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12DONRAI",
+        "market_ticker": "KXITFWMATCH-26DEC12DONRAI-RAI",
+        "fair_prob": 59.6,
+        "blocker": "confidence-59.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12DONRAI",
+        "market_ticker": "KXITFWMATCH-26DEC12DONRAI-DON",
+        "fair_prob": 40.4,
+        "blocker": "confidence-40.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12JUSFIT",
+        "market_ticker": "KXITFMATCH-26DEC12JUSFIT-JUS",
+        "fair_prob": 18.2,
+        "blocker": "confidence-18.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12INUDOL",
+        "market_ticker": "KXITFMATCH-26DEC12INUDOL-INU",
+        "fair_prob": 64.2,
+        "blocker": "confidence-64.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12INUDOL",
+        "market_ticker": "KXITFMATCH-26DEC12INUDOL-DOL",
+        "fair_prob": 35.8,
+        "blocker": "confidence-35.8-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12CIGDLFDUTVIL",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12CIGDLFDUTVIL-DUTVIL",
+        "fair_prob": 55.7,
+        "blocker": "confidence-55.7-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12CIGDLFDUTVIL",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12CIGDLFDUTVIL-CIGDLF",
+        "fair_prob": 44.3,
+        "blocker": "confidence-44.3-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12ARIZEBALVAMAG",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12ARIZEBALVAMAG-ALVAMAG",
+        "fair_prob": 50.5,
+        "blocker": "confidence-50.5-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERDOUBLES-26DEC12ARIZEBALVAMAG",
+        "market_ticker": "KXATPCHALLENGERDOUBLES-26DEC12ARIZEBALVAMAG-ARIZEB",
+        "fair_prob": 49.5,
+        "blocker": "confidence-49.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12IUCVLA",
+        "market_ticker": "KXITFWMATCH-26DEC12IUCVLA-VLA",
+        "fair_prob": 44.6,
+        "blocker": "confidence-44.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12IUCVLA",
+        "market_ticker": "KXITFWMATCH-26DEC12IUCVLA-IUC",
+        "fair_prob": 55.4,
+        "blocker": "confidence-55.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13ONOKIM",
+        "market_ticker": "KXITFWMATCH-26DEC13ONOKIM-ONO",
+        "fair_prob": 14.1,
+        "blocker": "confidence-14.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13ABDKOH",
+        "market_ticker": "KXITFMATCH-26DEC13ABDKOH-KOH",
+        "fair_prob": 5.9,
+        "blocker": "confidence-5.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12LEEKER",
+        "market_ticker": "KXITFMATCH-26DEC12LEEKER-LEE",
+        "fair_prob": 59,
+        "blocker": "confidence-59-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC12LEEKER",
+        "market_ticker": "KXITFMATCH-26DEC12LEEKER-KER",
+        "fair_prob": 41,
+        "blocker": "confidence-41-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13DACASA",
+        "market_ticker": "KXITFMATCH-26DEC13DACASA-DAC",
+        "fair_prob": 57.8,
+        "blocker": "confidence-57.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13DACASA",
+        "market_ticker": "KXITFMATCH-26DEC13DACASA-ASA",
+        "fair_prob": 42.2,
+        "blocker": "confidence-42.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13HADLUX",
+        "market_ticker": "KXITFMATCH-26DEC13HADLUX-HAD",
+        "fair_prob": 50.5,
+        "blocker": "confidence-50.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13HADLUX",
+        "market_ticker": "KXITFMATCH-26DEC13HADLUX-LUX",
+        "fair_prob": 49.5,
+        "blocker": "confidence-49.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13HOBMIN",
+        "market_ticker": "KXITFMATCH-26DEC13HOBMIN-MIN",
+        "fair_prob": 53.1,
+        "blocker": "confidence-53.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC13HOBMIN",
+        "market_ticker": "KXITFMATCH-26DEC13HOBMIN-HOB",
+        "fair_prob": 46.9,
+        "blocker": "confidence-46.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12ETOMOR",
+        "market_ticker": "KXITFWMATCH-26DEC12ETOMOR-ETO",
+        "fair_prob": 52.9,
+        "blocker": "confidence-52.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12ETOMOR",
+        "market_ticker": "KXITFWMATCH-26DEC12ETOMOR-MOR",
+        "fair_prob": 47.1,
+        "blocker": "confidence-47.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12CHACIL",
+        "market_ticker": "KXITFWMATCH-26DEC12CHACIL-CHA",
+        "fair_prob": 16,
+        "blocker": "confidence-16-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12ROBSHI",
+        "market_ticker": "KXITFWMATCH-26DEC12ROBSHI-ROB",
+        "fair_prob": 50.9,
+        "blocker": "confidence-50.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12ROBSHI",
+        "market_ticker": "KXITFWMATCH-26DEC12ROBSHI-SHI",
+        "fair_prob": 49.1,
+        "blocker": "confidence-49.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12DEKDEE",
+        "market_ticker": "KXITFWMATCH-26DEC12DEKDEE-DEE",
+        "fair_prob": 17.4,
+        "blocker": "confidence-17.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12KAEKUW",
+        "market_ticker": "KXITFWMATCH-26DEC12KAEKUW-KAE",
+        "fair_prob": 23.2,
+        "blocker": "confidence-23.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12HOUKHA",
+        "market_ticker": "KXITFWMATCH-26DEC12HOUKHA-KHA",
+        "fair_prob": 12.9,
+        "blocker": "confidence-12.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12LEEYOS",
+        "market_ticker": "KXITFWMATCH-26DEC12LEEYOS-YOS",
+        "fair_prob": 28.3,
+        "blocker": "confidence-28.3-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12MUNBAK",
+        "market_ticker": "KXITFWMATCH-26DEC12MUNBAK-MUN",
+        "fair_prob": 14.7,
+        "blocker": "confidence-14.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12HONLAN",
+        "market_ticker": "KXITFWMATCH-26DEC12HONLAN-LAN",
+        "fair_prob": 52.6,
+        "blocker": "confidence-52.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12HONLAN",
+        "market_ticker": "KXITFWMATCH-26DEC12HONLAN-HON",
+        "fair_prob": 47.4,
+        "blocker": "confidence-47.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12KUMKUZ",
+        "market_ticker": "KXITFWMATCH-26DEC12KUMKUZ-KUZ",
+        "fair_prob": 62.3,
+        "blocker": "confidence-62.3-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12KUMKUZ",
+        "market_ticker": "KXITFWMATCH-26DEC12KUMKUZ-KUM",
+        "fair_prob": 37.7,
+        "blocker": "confidence-37.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12LINYON",
+        "market_ticker": "KXITFWMATCH-26DEC12LINYON-YON",
+        "fair_prob": 26.7,
+        "blocker": "confidence-26.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12BAIZHU",
+        "market_ticker": "KXITFWMATCH-26DEC12BAIZHU-ZHU",
+        "fair_prob": 22.7,
+        "blocker": "confidence-22.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12PANNAI",
+        "market_ticker": "KXITFWMATCH-26DEC12PANNAI-NAI",
+        "fair_prob": 21.6,
+        "blocker": "confidence-21.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC12SONSHA",
+        "market_ticker": "KXITFWMATCH-26DEC12SONSHA-SHA",
+        "fair_prob": 11.9,
+        "blocker": "confidence-11.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13BHALOX",
+        "market_ticker": "KXITFWMATCH-26DEC13BHALOX-BHA",
+        "fair_prob": 51,
+        "blocker": "confidence-51-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13BHALOX",
+        "market_ticker": "KXITFWMATCH-26DEC13BHALOX-LOX",
+        "fair_prob": 49,
+        "blocker": "confidence-49-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13WOOULL",
+        "market_ticker": "KXITFWMATCH-26DEC13WOOULL-WOO",
+        "fair_prob": 50.4,
+        "blocker": "confidence-50.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13WOOULL",
+        "market_ticker": "KXITFWMATCH-26DEC13WOOULL-ULL",
+        "fair_prob": 49.6,
+        "blocker": "confidence-49.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13TRAKOY",
+        "market_ticker": "KXITFWMATCH-26DEC13TRAKOY-KOY",
+        "fair_prob": 49.5,
+        "blocker": "confidence-49.5-below-68"
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC13TRAKOY",
+        "market_ticker": "KXITFWMATCH-26DEC13TRAKOY-TRA",
+        "fair_prob": 50.5,
+        "blocker": "confidence-50.5-below-68"
+      },
+      {
+        "event_ticker": "KXATPSETWINNER-26DEC12LANSAK-2",
+        "market_ticker": "KXATPSETWINNER-26DEC12LANSAK-2-LAN",
+        "fair_prob": 55.9,
+        "blocker": "confidence-55.9-below-68"
+      },
+      {
+        "event_ticker": "KXATPSETWINNER-26DEC12LANSAK-2",
+        "market_ticker": "KXATPSETWINNER-26DEC12LANSAK-2-SAK",
+        "fair_prob": 44.1,
+        "blocker": "confidence-44.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPSETWINNER-26DEC12KUMBLA-2",
+        "market_ticker": "KXATPSETWINNER-26DEC12KUMBLA-2-KUM",
+        "fair_prob": 66.6,
+        "blocker": "confidence-66.6-below-68"
+      },
+      {
+        "event_ticker": "KXATPSETWINNER-26DEC12KUMBLA-2",
+        "market_ticker": "KXATPSETWINNER-26DEC12KUMBLA-2-BLA",
+        "fair_prob": 33.4,
+        "blocker": "confidence-33.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12BRAGIATHEREX",
+        "market_ticker": "KXITFDOUBLES-26DEC12BRAGIATHEREX-BRAGIA",
+        "fair_prob": 66.1,
+        "blocker": "confidence-66.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12BRAGIATHEREX",
+        "market_ticker": "KXITFDOUBLES-26DEC12BRAGIATHEREX-THEREX",
+        "fair_prob": 33.9,
+        "blocker": "confidence-33.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12BERRULEXSMCK",
+        "market_ticker": "KXITFDOUBLES-26DEC12BERRULEXSMCK-BERRUL",
+        "fair_prob": 48.4,
+        "blocker": "confidence-48.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12BERRULEXSMCK",
+        "market_ticker": "KXITFDOUBLES-26DEC12BERRULEXSMCK-EXSMCK",
+        "fair_prob": 51.6,
+        "blocker": "confidence-51.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12MARMASFIGWEI",
+        "market_ticker": "KXITFDOUBLES-26DEC12MARMASFIGWEI-MARMAS",
+        "fair_prob": 61.4,
+        "blocker": "confidence-61.4-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12MARMASFIGWEI",
+        "market_ticker": "KXITFDOUBLES-26DEC12MARMASFIGWEI-FIGWEI",
+        "fair_prob": 38.6,
+        "blocker": "confidence-38.6-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12FALVANLOUSHE",
+        "market_ticker": "KXITFDOUBLES-26DEC12FALVANLOUSHE-FALVAN",
+        "fair_prob": 65.7,
+        "blocker": "confidence-65.7-below-68"
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC12FALVANLOUSHE",
+        "market_ticker": "KXITFDOUBLES-26DEC12FALVANLOUSHE-LOUSHE",
+        "fair_prob": 34.3,
+        "blocker": "confidence-34.3-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12JOHJOHMADZAN",
+        "market_ticker": "KXITFWDOUBLES-26DEC12JOHJOHMADZAN-MADZAN",
+        "fair_prob": 62.8,
+        "blocker": "confidence-62.8-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12JOHJOHMADZAN",
+        "market_ticker": "KXITFWDOUBLES-26DEC12JOHJOHMADZAN-JOHJOH",
+        "fair_prob": 37.2,
+        "blocker": "confidence-37.2-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12RODTRABARVOG",
+        "market_ticker": "KXITFWDOUBLES-26DEC12RODTRABARVOG-RODTRA",
+        "fair_prob": 52.1,
+        "blocker": "confidence-52.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12RODTRABARVOG",
+        "market_ticker": "KXITFWDOUBLES-26DEC12RODTRABARVOG-BARVOG",
+        "fair_prob": 47.9,
+        "blocker": "confidence-47.9-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12SAHSLAMCATHA",
+        "market_ticker": "KXITFWDOUBLES-26DEC12SAHSLAMCATHA-MCATHA",
+        "fair_prob": 58.1,
+        "blocker": "confidence-58.1-below-68"
+      },
+      {
+        "event_ticker": "KXITFWDOUBLES-26DEC12SAHSLAMCATHA",
+        "market_ticker": "KXITFWDOUBLES-26DEC12SAHSLAMCATHA-SAHSLA",
+        "fair_prob": 41.9,
+        "blocker": "confidence-41.9-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12CAZGAD-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12CAZGAD-2-GAD",
+        "fair_prob": 22.9,
+        "blocker": "confidence-22.9-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ROCSTO-1",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ROCSTO-1-STO",
+        "fair_prob": 29.6,
+        "blocker": "confidence-29.6-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ROCSTO-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ROCSTO-2-STO",
+        "fair_prob": 49.8,
+        "blocker": "confidence-49.8-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ROCSTO-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ROCSTO-2-ROC",
+        "fair_prob": 50.2,
+        "blocker": "confidence-50.2-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-1",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-1-ALV",
+        "fair_prob": 50.1,
+        "blocker": "confidence-50.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-1",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-1-ALV2",
+        "fair_prob": 49.9,
+        "blocker": "confidence-49.9-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-2-ALV",
+        "fair_prob": 50.1,
+        "blocker": "confidence-50.1-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ALVALV2-2-ALV2",
+        "fair_prob": 49.9,
+        "blocker": "confidence-49.9-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-2-AND",
+        "fair_prob": 46.9,
+        "blocker": "confidence-46.9-below-68"
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-2",
+        "market_ticker": "KXATPCHALLENGERSETWINNER-26DEC12ANDAMB-2-AMB",
+        "fair_prob": 53.1,
+        "blocker": "confidence-53.1-below-68"
+      }
+    ]
   }
 }
