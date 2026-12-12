@@ -1,0 +1,61 @@
+# Scan the deployed paper bot every five minutes, with no browser open.
+#
+# Renamed from scan-cron.yml: the schedule record GitHub keeps per workflow
+# file never queued a run, so a new file makes GitHub register it again.
+#
+# The site platform has no cron field, no durable alarm, and blocks a Worker
+# fetch to its own hostname (HTTP 522), so the deployed Worker cannot schedule
+# itself. This workflow is the external trigger.
+#
+# Three ways in, so a run never depends on a hand click:
+#   schedule: the fifteen-minute cron. GitHub runs it only from the default branch.
+#   push: a push to main runs one scan, so the workflow proves itself at once.
+#   workflow_dispatch: a manual run from the Actions tab.
+name: paper-scan
+
+on:
+  schedule:
+    # Every fifteen minutes, not five: rows written per day must stay under the
+    # host limit, or the site pauses.
+    - cron: "4,19,34,49 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the board scan and entry pass
+        run: |
+          set -euo pipefail
+          echo "event=${{ github.event_name }} ref=${{ github.ref }}"
+          body=$(curl -sS --max-time 120 --retry 3 --retry-all-errors --retry-delay 5 \
+            -w '\n%{http_code}' \
+            -H 'x-court-tape-trigger: github-actions' \
+            https://court-tape-teafu1.freebuff.site/paper/scan)
+          code=${body##*$'\n'}
+          json=${body%$'\n'*}
+          echo "HTTP $code"
+          echo "$json" | head -c 400
+          echo
+          test "$code" = "200"
+          echo "$json" | node -e '
+            let d = "";
+            process.stdin.on("data", (c) => (d += c)).on("end", () => {
+              const s = JSON.parse(d);
+              console.log(
+                `events=${s.coverage.board_events} markets=${s.coverage.evaluated_markets} ` +
+                `gate_passing=${s.rule_passing_count} accepted=${s.accepted_count}`
+              );
+              if (!s.scan_history?.length) throw new Error("no scan history row");
+            });
+          '
