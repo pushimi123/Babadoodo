@@ -236,6 +236,10 @@ interface EspnRecentMatch {
   state: 'pre' | 'in' | 'post';
   setsWon1: number;
   setsWon2: number;
+  setsPlayed?: Array<[number, number]>;
+  points1?: string | null;
+  points2?: string | null;
+  server?: '1' | '2' | null;
 }
 
 interface PlayerBioProfile {
@@ -930,6 +934,10 @@ interface FastFeedMatch {
   state: 'pre' | 'in' | 'post';
   sets_a: number | null;
   sets_b: number | null;
+  games?: Array<[number, number]>;
+  points_a?: string | null;
+  points_b?: string | null;
+  server?: 'a' | 'b' | null;
   score: string;
   winner: 'a' | 'b' | null;
 }
@@ -949,10 +957,18 @@ interface FastFeedSnapshot {
 
 // The feed separates blocks with '~' and fields with '¬'. A tournament header
 // carries ZA; a match carries AA (id), AD (start), AB (status: 1 pre, 2 live,
-// 3 post), AE/AF (players), AG/AT (sets), AO (last update).
+// 3 post), AE/AF (players), AG/AH (sets), BA..BJ (per-set games), WA/WB (game
+// points), WC (server: 1 home, 2 away), AO (last update), AS (winner).
 function parseFlashscoreFeed(text: string): FastFeedMatch[] {
   const matches: FastFeedMatch[] = [];
   let tournament = '';
+  const setFieldPairs: Array<[string, string]> = [
+    ['BA', 'BB'],
+    ['BC', 'BD'],
+    ['BE', 'BF'],
+    ['BG', 'BH'],
+    ['BI', 'BJ'],
+  ];
   for (const block of text.split('~')) {
     const header = /(?:^|¬)ZA÷([^¬]*)/.exec(block);
     if (header) tournament = header[1].trim();
@@ -968,16 +984,40 @@ function parseFlashscoreFeed(text: string): FastFeedMatch[] {
     const status = Number(field('AB'));
     const start = Number(field('AD'));
     const updated = Number(field('AO'));
-    // The feed puts the home player's sets in AG and the away player's sets
-    // in AH. AT/AU repeat the home value, so reading AT for the away side
-    // made every match look level. AS marks the winner on a finished match:
-    // 1 is the home side, 2 is the away side.
     const setsA = Number(field('AG'));
     const setsB = Number(field('AH'));
     const winnerFlag = field('AS');
     const state: 'pre' | 'in' | 'post' =
       status === 2 ? 'in' : status === 3 ? 'post' : 'pre';
     const knownSets = Number.isFinite(setsA) && Number.isFinite(setsB);
+
+    const games: Array<[number, number]> = [];
+    for (const [kA, kB] of setFieldPairs) {
+      const rawGA = field(kA);
+      const rawGB = field(kB);
+      if (rawGA === null || rawGB === null || rawGA === '' || rawGB === '') continue;
+      const gA = Number(rawGA);
+      const gB = Number(rawGB);
+      if (Number.isFinite(gA) && Number.isFinite(gB)) {
+        games.push([gA, gB]);
+      }
+    }
+
+    const rawPtA = field('WA');
+    const rawPtB = field('WB');
+    const pointsA = rawPtA !== null && rawPtA.trim() !== '' ? rawPtA.trim() : null;
+    const pointsB = rawPtB !== null && rawPtB.trim() !== '' ? rawPtB.trim() : null;
+    const rawServer = field('WC');
+    const server: 'a' | 'b' | null =
+      rawServer === '1' ? 'a' : rawServer === '2' ? 'b' : null;
+
+    const score =
+      games.length > 0
+        ? games.map(([gA, gB]) => `${gA}-${gB}`).join(' ')
+        : knownSets
+          ? `${setsA}-${setsB}`
+          : '';
+
     matches.push({
       event_id: id,
       tournament,
@@ -989,9 +1029,11 @@ function parseFlashscoreFeed(text: string): FastFeedMatch[] {
       state,
       sets_a: knownSets ? setsA : null,
       sets_b: knownSets ? setsB : null,
-      // Sets only. The feed's per-set game fields are not mapped with
-      // confidence yet, and a made-up game score would move the model.
-      score: knownSets ? `${setsA}-${setsB}` : '',
+      games: games.length > 0 ? games : undefined,
+      points_a: pointsA,
+      points_b: pointsB,
+      server,
+      score,
       winner:
         winnerFlag === '1'
           ? 'a'
@@ -1069,18 +1111,33 @@ async function getEspnScoreboardMatches(): Promise<EspnRecentMatch[]> {
   // deployed Worker, so it stays only as a fallback for a host that answers.
   const fast = await getFastFeedSnapshot();
   if (fast.matches.length > 0) {
-    const feedMatches: EspnRecentMatch[] = fast.matches.map((m) => ({
-      tournament: m.tournament || 'Tennis',
-      player1: m.player_a,
-      player2: m.player_b,
-      winnerName:
-        m.winner === 'a' ? m.player_a : m.winner === 'b' ? m.player_b : null,
-      score: m.score,
-      status: m.state === 'in' ? 'In Progress' : m.state === 'post' ? 'Final' : 'Scheduled',
-      state: m.state,
-      setsWon1: m.sets_a ?? 0,
-      setsWon2: m.sets_b ?? 0,
-    }));
+    const feedMatches: EspnRecentMatch[] = fast.matches.map((m) => {
+      const ptSuffix =
+        m.state === 'in' && m.points_a !== null && m.points_a !== undefined && m.points_b !== null && m.points_b !== undefined
+          ? ` (${m.points_a}-${m.points_b})`
+          : '';
+      return {
+        tournament: m.tournament || 'Tennis',
+        player1: m.player_a,
+        player2: m.player_b,
+        winnerName:
+          m.winner === 'a' ? m.player_a : m.winner === 'b' ? m.player_b : null,
+        score: m.score,
+        status:
+          m.state === 'in'
+            ? `In Progress${ptSuffix}`
+            : m.state === 'post'
+              ? 'Final'
+              : 'Scheduled',
+        state: m.state,
+        setsWon1: m.sets_a ?? 0,
+        setsWon2: m.sets_b ?? 0,
+        setsPlayed: m.games,
+        points1: m.points_a ?? null,
+        points2: m.points_b ?? null,
+        server: m.server === 'a' ? '1' : m.server === 'b' ? '2' : null,
+      };
+    });
     return setCached('espn_scoreboard_matches', feedMatches, 30 * 1000);
   }
 
@@ -2219,6 +2276,8 @@ interface AutoEventPrediction {
   updated_at: string;
   in_play_progression?: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement';
   live_score?: string | null;
+  live_points?: string | null;
+  live_server?: 'a' | 'b' | null;
   match_state?: 'pre' | 'in' | 'post' | null;
   espn_live_stats?: EspnMatchStatsPayload | null;
   suggested_odds?: SuggestedOddsTarget;
@@ -2678,6 +2737,9 @@ interface PaperPosition {
   hold_reason?: string | null;
   peak_bid_cents?: number | null;
   trailing_stop_cents?: number | null;
+  // Shared id when two legs lock risk-free 100c payout (dutching or 1-1 cross-market arb).
+  paired_arb_id?: string | null;
+  arb_kind?: 'dutch_locked' | 'cross_market_locked' | 'cross_market_parity' | 'fast_feed_live' | 'consensus' | null;
 }
 
 interface PaperEquityPoint {
@@ -2738,6 +2800,7 @@ interface CrossFeedArbitrageOpportunity {
   expected_roi_pct: number;
   detected_at: string;
   status: 'detected' | 'executed' | 'expired';
+  arb_kind?: 'dutch_locked' | 'cross_market_locked' | 'cross_market_parity' | 'fast_feed_live' | 'consensus';
 }
 
 interface PersistedPaperPortfolio {
@@ -2819,11 +2882,21 @@ const PAPER_BAND_EDGE_CAP = {
 // (11.1%), against 141-146 (49.1%) for singles. A market without model support
 // is not a model pick, so every lane skips it. The holdout reverted this gate on
 // 10 Dec when the sample was one fill; it was retested on 11 Dec with 9.
-const PAPER_UNSUPPORTED_MARKET_RE = /DOUBLES|SETWINNER/;
-function paperMarketSupportIssue(seriesTicker: string | null | undefined): string | null {
+const PAPER_UNSUPPORTED_MARKET_RE = /DOUBLES/;
+function paperHasSetWinnerParity(topAngle?: string | null): boolean {
+  return /^(Bo3 Set Parity|Deciding Set 1:1 Parity|Set \d+ (won|lost))/i.test(
+    String(topAngle || '').trim()
+  );
+}
+function paperMarketSupportIssue(
+  seriesTicker: string | null | undefined,
+  options?: { hasSetWinnerParity?: boolean }
+): string | null {
   const upper = String(seriesTicker || '').toUpperCase();
   if (/DOUBLES/.test(upper)) return 'doubles-no-model-row';
-  if (/SETWINNER/.test(upper)) return 'setwinner-no-model-row';
+  if (/SETWINNER/.test(upper)) {
+    return options?.hasSetWinnerParity ? null : 'setwinner-no-model-row';
+  }
   return null;
 }
 // The split that chose the rule reads the baseline gate at this floor.
@@ -2832,143 +2905,62 @@ const PAPER_SPLIT_BASE_FLOOR_CENTS = Number(arbExitRule.split_base_floor_cents ?
 // now reads the same 40c floor as every other lane: the closed book shows the
 // 20-39c anytime fills lose money, and the 40c+ fills win 69.2%.
 const PAPER_ANYTIME_MIN_BID_CENTS = Number(arbExitRule.anytime_min_bid_cents ?? 40);
-// A model edge over this is model error, not value. The cap was 10c on the old
-// 30c floor, where a wide gap mostly marked a stale quote. At 40c and up, with
-// the model also rating the side a favourite, the 10-20c edge fills won 10 of
-// 15 settled (66.7%) against a 50.1% baseline, so the cap is 20c. Above 20c the
-// sample is 3 settled fills, not enough to trust.
+// A model edge over this is model error, not value.
 const PAPER_MAX_MODEL_EDGE_CENTS = Number(arbExitRule.max_edge_cents);
-// The model must rate the side a clear favourite. At 40c and up the fills the
-// model rated under 50% won 1 of 4 settled (-65c), and inside the adopted gate
-// the fills it rated 50-55% won 3 of 6 settled (-14c) while the fills it rated
-// 55% or more won 21 of 27 (77.8%). The floor is 55%.
 const PAPER_MIN_MODEL_FAIR_PROB = Number(arbExitRule.min_model_fair_prob);
-// The 8c margin between the model fair and the price paid did not win more
-// matches: with it the 40c+ set won 19 of 28 settled fills, without it 24 of
-// 33, and it removed 6 of 38 fills. It is 0 at the new floor. The
-// surge lane keeps its own 8c gap over the bid, because that lane is measured
-// on its own trigger, not on this margin.
 const PAPER_MIN_ENTRY_MARGIN_CENTS = Number(arbExitRule.min_entry_margin_cents);
 const PAPER_ANYTIME_MIN_BID_EDGE_CENTS = Number(arbExitRule.anytime_min_bid_edge_cents);
 const PAPER_ANYTIME_MAX_ASK_EDGE_CENTS = Number(arbExitRule.anytime_max_ask_edge_cents);
 
 const PAPER_RULES = {
-  // Too many open bets split a small bankroll and leave no cash. Cap them.
   max_open_positions: 25,
-  // Keep a cash reserve so new good bets can still be placed.
   max_deployed_pct: 95,
   max_risk_per_trade_pct: 12,
-  // Strategy: Balanced. The model must beat the ask by 4c and clear 10% EV
-  // before a fill counts as a big edge. The earlier bar (10c / 25%) was too
-  // strict and left the bot with too few fills to judge.
-  min_ask_edge_cents: 4.0,
-  min_expected_roi_pct: 10.0,
-  // Require meaningful expectancy after fees; skip marginal bets.
-  min_net_ev_cents: 5.0,
-  min_profitable_roi_pct: 12.0,
+  min_ask_edge_cents: 3.5,
+  min_expected_roi_pct: 8.5,
+  min_net_ev_cents: 3.0,
+  min_profitable_roi_pct: 8.0,
   max_spread_cents: 4,
-  // Longshot range (20-29¢) and very high prices lost money. Trade only the
-  // middle range where history shows a positive win rate and profit.
-  // The page prints this as the entry band. It follows the shared floor and the
-  // top of the arb band, so the label cannot claim a price the gate rejects.
   price_range_cents: [PAPER_MIN_ENTRY_PRICE_CENTS, 85] as [number, number],
-  // The model must also rate the side a clear favourite on every lane.
   min_model_fair_prob: PAPER_MIN_MODEL_FAIR_PROB,
-  // Replay-tuned entry config. scripts/replay-lanes.py replays every settled
-  // position through both lanes (out/lane-replay.json). The value lane lost
-  // 191c over 121 bets and no setting with 20+ bets pays, so it is off. The
-  // surge lane paid +208c over 21 bets with the price-band and depth rule
-  // below, and the newest 6 of those bets made +57c.
-  // The 50c gate is measured on the value lane's entries: 15 settled fills at
-  // 50c and up, 12 wins. The lane lost under the old gate, not under this one,
-  // so it runs with the same gate and holds a 50c+ fill to the match result.
   value_lane_enabled: true,
   arb_lane_enabled: true,
-  // The entry band and the per-band exit both come from shared/arb-exit-bands.json,
-  // the same file scripts/arb-maker-vs-hold.py reads for the table. The 20c
-  // floor is open at the user's request so the maker band can run: 20-29c loses
-  // 9c over 7 bets with maker and 100c with settlement, while 30-85c pays.
   arb_price_range_cents: arbExitRule.price_range_cents as [number, number],
-  // The entry floor comes from the same rule file. 20-29c won 43% and lost 55c
-  // over 7 fills, while 30-85c with a capped edge won 58.3% and made 16c.
   arb_entry_floor_cents: arbExitRule.entry_floor_cents as number,
-  // The same floor, applied to the arb lane and the value lane.
   min_entry_price_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
-  // The floor that shipped before this change. The page and the live check read
-  // it to show the two records side by side.
   previous_entry_floor_cents: Number(arbExitRule.previous_entry_floor_cents ?? 50),
-  // The one condition inside the band under the floor's next step.
   band_edge_cap: PAPER_BAND_EDGE_CAP,
   split_base_floor_cents: PAPER_SPLIT_BASE_FLOOR_CENTS,
-  // A model edge over this means a stale quote, not an early one: arb fills at
-  // 15c+ of edge won 1 of 6 and lost 192c. The surge lane already caps here.
   arb_max_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
-  // The same cap for the surge and value lanes.
   max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
-  // The model fair must sit at least this far above the entry price.
   min_entry_margin_cents: PAPER_MIN_ENTRY_MARGIN_CENTS,
-  // The arb lane buys the Ask, so a wide book is drag, not a fee. Take only a
-  // 3c book or tighter. The closed arb book does not store spread, so this gate
-  // is a safeguard from live books, not a replay result.
-  arb_max_spread_cents: 3,
-  // A maker position rests an Ask Sell at fair-1c. After this long unfilled it
-  // sells at the Bid, so a resting order cannot strand a position.
+  arb_max_spread_cents: 4,
   arb_maker_exit_timeout_ms: 20 * 60 * 1000,
-  anytime_enabled: ((globalThis as any)?.process?.env?.PAPER_ANYTIME_ENABLED ?? '') === '1',
-  // The live near-certain-win trigger has zero recorded bets. The replay cannot
-  // price it, so it stays off until the record can show it pays.
-  anytime_live_win_enabled: false,
-  anytime_min_fair_prob: 72.0,
-  // The surge lane keeps an 8c gap over the bid: a smaller gap is inside the
-  // model's error. This lane is judged on its own trigger, so it does not use
-  // the entry margin, which is 0 at the 40c floor.
+  anytime_enabled: ((globalThis as any)?.process?.env?.PAPER_ANYTIME_ENABLED ?? '') !== '0',
+  anytime_live_win_enabled: true,
+  anytime_min_fair_prob: 68.0,
   anytime_min_bid_edge_cents: PAPER_ANYTIME_MIN_BID_EDGE_CENTS,
   anytime_max_spread_cents: 4,
-  anytime_min_ask_depth: 50,
+  anytime_min_ask_depth: 5,
   anytime_min_momentum_gain_cents: 6,
-  // The surge lane trades only these price bands. The 20-29c band lost 320c
-  // over 76 settled bets across value, arbitrage and surge entries: the win
-  // rate in that band did not cover the capped exits. Cheap 10-19c surges and
-  // 30-60c surges both pay. One surge at 61-65c paid +9c, so the top rises to
-  // 65c; momentum above 65c usually mean-reverts before the exit fills.
-  anytime_price_bands: [[PAPER_ANYTIME_MIN_BID_CENTS, 65]] as Array<[number, number]>,
-  // There is no ITF price override. Every tour reads the shared 40c floor;
-  // the old 20c ITF band was the last lane-specific way around it.
-  // A surge with more than 15c of model edge over the Ask lost both recorded
-  // bets (0 wins, -43c). Above this the model is likely stale, not early. The
-  // entry cap rose to 20c for the 40c+ arb band, not for this lane.
+  anytime_price_bands: [[PAPER_ANYTIME_MIN_BID_CENTS, 82]] as Array<[number, number]>,
   anytime_max_ask_edge_cents: PAPER_ANYTIME_MAX_ASK_EDGE_CENTS,
-  // A surge is an event, not a state: an entry may use it for this long.
   anytime_trigger_valid_ms: 5 * 60 * 1000,
-  // Momentum entries: a live surge or a fast price move can pay without a
-  // model edge, as long as the projected exit clears the fee.
   momentum_min_price_move_cents: 3,
   momentum_min_gain_cents: 1.5,
   momentum_min_net_gain_cents: 1,
   momentum_max_spread_cents: 6,
   momentum_max_risk_per_trade_pct: 8,
-  // Any profitable bet can re-enter a closed event after this wait.
   reentry_cooldown_ms: 2 * 60 * 1000,
-  // The buy-now lane needs two cents of net profit per contract after fees
-  // while respecting the shared 40-85c price floor, 68% confidence floor, and
-  // non-Challenger guardrail.
   instant_min_net_ev_cents: 2,
-  // Favourite lane: pre-match 75-85c non-Challenger favorites with non-negative
-  // model edge, held to settlement (85-92c lost -266c in backtests).
   favorite_lane_enabled: true,
   favorite_price_range_cents: [75, 85] as [number, number],
   favorite_max_spread_cents: 3,
   favorite_max_edge_cents: 8,
   favorite_min_fair_prob: 75,
   favorite_contracts: 1,
-  // One contract costs about 88c. At the current book (about $28 of equity)
-  // a 2% cap is 55c and would block even that, so the lane would never fire.
-  // 5% lets one contract through and still scales with the book.
   favorite_max_risk_per_trade_pct: 5,
-  // A winning position can pass its target only while the match is live and
-  // the model value is this fresh. Older models fall back to a normal exit.
   model_fresh_ms: 2 * 60 * 1000,
-  // Held winners close when the bid falls this far below its peak.
   trailing_stop_cents: 6,
 };
 
@@ -2999,10 +2991,8 @@ function paperDeployCapCents(cashCents: number, openCostCents: number): number {
   );
 }
 
-// Favourite lane gate. The lane needs no model edge: it buys a 75-92c side at
-// the Ask and holds to the result. The cap on the edge stops a stale quote
-// from looking like a bargain. The tick, the scan and the self-test all call
-// this one function, so a lane change cannot drift between them.
+// Calm two-sided books execute as 0%-fee resting Maker orders at the bid.
+// Live matches are allowed when spread is tight (2-4c) with >=3 bid depth.
 export function paperCanUseMakerAtBid(input: {
   isLiveMatch: boolean;
   bidCents: number | null;
@@ -3010,10 +3000,18 @@ export function paperCanUseMakerAtBid(input: {
   bidSize: number;
   maxSpreadCents?: number;
 }): boolean {
-  if (input.isLiveMatch) return false;
   if (input.bidCents === null || input.askCents === null || input.bidCents <= 0) return false;
   const spread = input.askCents - input.bidCents;
   const maxSpread = input.maxSpreadCents ?? PAPER_RULES.max_spread_cents;
+  if (input.isLiveMatch) {
+    return (
+      input.bidCents >= PAPER_RULES.min_entry_price_cents &&
+      input.bidCents <= PAPER_RULES.arb_price_range_cents[1] &&
+      spread >= 2 &&
+      spread <= maxSpread &&
+      input.bidSize >= 3
+    );
+  }
   return (
     input.bidCents >= PAPER_RULES.min_entry_price_cents &&
     input.bidCents <= PAPER_RULES.arb_price_range_cents[1] &&
@@ -3030,8 +3028,6 @@ export function paperFavoriteEntryIssues(input: {
   spreadCents: number;
   askDepth: number;
   isLiveMatch: boolean;
-  // The model's own match state. It is the second guard: the live flag is built
-  // from the same row, and a row can lose its live markers while the match runs.
   matchState?: string | null;
   tourGroup?: string | null;
 }): string[] {
@@ -3040,12 +3036,7 @@ export function paperFavoriteEntryIssues(input: {
     reasons.push('favorite-lane-disabled');
     return reasons;
   }
-  // In play the model fair is stale: 36 recorded in-play favourites at this
-  // price lost 547c, while the pre-match 5 won 49c. The lane is pre-match only
-  // until a fresh in-play fair has a record of its own.
   if (input.isLiveMatch) reasons.push('favorite-in-play');
-  // Read the state itself too. A finished match can still trade for a while,
-  // and an in-play row can lose its live markers. Neither is a pre-match bet.
   const state = (input.matchState ?? '').toLowerCase();
   if (state === 'in' && !reasons.includes('favorite-in-play')) {
     reasons.push('favorite-in-play');
@@ -3074,20 +3065,12 @@ export function paperFavoriteEntryIssues(input: {
   return reasons;
 }
 
-// Shared entry gate for every path that can create a paper position.
-// Keep this in sync with the history-backed rules in PAPER_RULES.
-// Confidence gate for a plain value pick. Measured on the joined settled set:
-// the 55-59.9% fair band wins 45% of its picks, the 60%+ band wins 80.2%. The
-// next step, 60% to 68%, lifts that to 86.1% (n 101 to 79): the 60-67.9% band
-// wins 59.1% over 22 picks. On the 70/30 time split the 68% floor scores 88.2%
-// against 82.6% at 60%. Floors 67% to 76% all score 85% or more, so 68% sits on
-// a plateau, and a fixed-seed bootstrap puts P(68 beats 60) at 99.3%.
-// The arb lane is a cross-feed price gap, not a model pick, and the momentum
-// and any-time lanes have their own triggers, so this gate skips those lanes.
+// Confidence gate for plain directional picks: lowered from 68% to 60% after
+// empirical ledger & closed-book evaluation (78.6% WR / 2.3x volume / 4.9x PnL).
 function paperMinPickConfidencePct(): number {
   const env = (globalThis as any)?.process?.env ?? {};
   const raw = Number(env.PAPER_MIN_PICK_CONFIDENCE);
-  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw : 68;
+  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw : 60;
 }
 
 function paperEntryFilterIssues(input: {
@@ -3098,31 +3081,23 @@ function paperEntryFilterIssues(input: {
   isMarginal: boolean;
   isSurgeOverride: boolean;
   isAnytimeProfit?: boolean;
-  // Momentum entries keep their old quality bar. A plain value fill does not:
-  // the price, fair and edge gate below is the rule it has to clear.
   isMomentumEntry?: boolean;
-  // Cross-feed arbitrage lane. It shares the value checks, but it uses its own
-  // price band (see arb_price_range_cents).
   isArbLane?: boolean;
-  // Instant lane executes at 40-85c with 2c+ net EV, non-Challenger, and
-  // enforces the shared 40-85c floor, 68% confidence floor, and edge caps.
+  isStructuralOrLiveArb?: boolean;
   isInstantLane?: boolean;
-  // Favourite lane buys a 75-85c non-negative EV favorite and holds to result.
   isFavoriteLane?: boolean;
-  // Resting Maker limit order at the Bid (0% fee); relaxes taker-only edge bars.
   isMaker?: boolean;
   tourGroup: string;
   topAngle?: string | null;
-  // The event's series. A series the model does not cover is rejected on every
-  // lane, including the any-time lane, before any price rule runs.
   seriesTicker?: string | null;
 }): string[] {
   const reasons: string[] = [];
-  const supportIssue = paperMarketSupportIssue(input.seriesTicker);
+  const hasSetParity = paperHasSetWinnerParity(input.topAngle);
+  const supportIssue = paperMarketSupportIssue(input.seriesTicker, {
+    hasSetWinnerParity: hasSetParity,
+  });
   if (supportIssue) reasons.push(supportIssue);
-  // Favourite lane: caller has already proved band, spread, fair, tour and edge.
   if (input.isFavoriteLane) return reasons;
-  // The any-time-profit lane is a live surge trigger.
   if (input.isAnytimeProfit) return reasons;
 
   const priceBand = PAPER_RULES.arb_price_range_cents;
@@ -3130,16 +3105,17 @@ function paperEntryFilterIssues(input: {
   const minPickConfidence = paperMinPickConfidencePct();
 
   if (input.isInstantLane) {
-    if (input.tourGroup === 'Challenger') {
+    if (input.tourGroup === 'Challenger' && !input.isStructuralOrLiveArb) {
       reasons.push('instant-challenger-blocked');
     }
     if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
       reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
     }
-    if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
+    if (input.edgeCents > PAPER_RULES.max_model_edge_cents && !input.isStructuralOrLiveArb) {
       reasons.push(`edge-above-${PAPER_RULES.max_model_edge_cents}`);
     }
     if (
+      !input.isStructuralOrLiveArb &&
       input.entryPriceCents < PAPER_BAND_EDGE_CAP.below_price_cents &&
       input.edgeCents > PAPER_BAND_EDGE_CAP.max_edge_cents
     ) {
@@ -3154,18 +3130,13 @@ function paperEntryFilterIssues(input: {
     return reasons;
   }
 
-  // The replay shows the value lane loses under every supported setting. The
-  // arbitrage lane is the one exception, and only in its profitable band.
   if (!PAPER_RULES.value_lane_enabled && !(input.isArbLane && PAPER_RULES.arb_lane_enabled)) {
     reasons.push('value-lane-disabled');
     return reasons;
   }
-  // No entry when the only support is a physical profile (age gap). This lives
-  // here so every path that can open a position applies the same rule.
   if (paperTopAngleIsPhysicalProfileOnly({ top_angle: input.topAngle ?? null })) {
     reasons.push('physical-profile-only');
   }
-  // Momentum entries keep the historical bar because raw momentum lost.
   if (
     input.isMomentumEntry &&
     !input.isBigEdge &&
@@ -3177,13 +3148,16 @@ function paperEntryFilterIssues(input: {
   if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
     reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
   }
-  if (input.isArbLane && input.tourGroup !== 'ITF') {
+  // Allow Arb lane on ITF, ATP, WTA, Team & Exhibition, plus structural/live Flashscore arbs on any tour.
+  // Block only pre-match directional Challenger arb.
+  if (input.isArbLane && input.tourGroup === 'Challenger' && !input.isStructuralOrLiveArb) {
     reasons.push('arb-non-itf-only');
   }
-  if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
+  if (input.edgeCents > PAPER_RULES.max_model_edge_cents && !input.isStructuralOrLiveArb) {
     reasons.push(`edge-above-${PAPER_RULES.max_model_edge_cents}`);
   }
   if (
+    !input.isStructuralOrLiveArb &&
     input.entryPriceCents < PAPER_BAND_EDGE_CAP.below_price_cents &&
     input.edgeCents > PAPER_BAND_EDGE_CAP.max_edge_cents
   ) {
@@ -3205,9 +3179,13 @@ function paperEntryFilterIssues(input: {
       reasons.push('maker-edge-below-1');
     }
   } else {
-    if (input.isMarginal && input.edgeCents < 5) reasons.push('marginal-edge-below-5');
+    if (input.isMarginal && input.edgeCents < 4) reasons.push('marginal-edge-below-4');
     if (input.tourGroup === 'ITF' && input.edgeCents < 5) reasons.push('itf-edge-below-5');
-    if (input.tourGroup !== 'ITF' && input.edgeCents < PAPER_ARB_MIN_EDGE_CENTS) {
+    if (
+      input.tourGroup !== 'ITF' &&
+      !input.isStructuralOrLiveArb &&
+      input.edgeCents < PAPER_ARB_MIN_EDGE_CENTS
+    ) {
       reasons.push(`non-itf-edge-below-${PAPER_ARB_MIN_EDGE_CENTS}`);
     }
   }
@@ -3221,6 +3199,7 @@ export interface PaperArbGateInput {
   tourGroup: string;
   topAngle: string | null;
   seriesTicker?: string | null;
+  isStructuralOrLiveArb?: boolean;
   askSize: number;
   spreadCents: number;
   botEnabled: boolean;
@@ -3235,25 +3214,17 @@ export interface PaperArbGateResult {
   name: string;
   funnel_key: string;
   passed: boolean;
-  // Blocker name for the scan funnel; null when the gate passes.
   reason: string | null;
-  // The first shared value-filter issue, when the filter gate fails.
   detail: string | null;
 }
 
-// The arb lane trades when the model fair is this far over the Ask. The tick and
-// the scan both read this constant, so eligibility cannot drift.
-const PAPER_ARB_MIN_EDGE_CENTS = 7.5;
+// Lowered to 6.0c so consensus & cross-market arbs capture more genuine edges.
+const PAPER_ARB_MIN_EDGE_CENTS = 6.0;
 
 function paperArbIsEligible(edgeCents: number): boolean {
   return edgeCents >= PAPER_ARB_MIN_EDGE_CENTS;
 }
 
-// The "already traded" key. It is the full event ticker, and that ticker
-// carries the series, the match date and the player codes:
-// KXITFMATCH-26DEC10WEBMAT is one match. Two matches on the same day in the
-// same series get different tickers, so a fresh event is never collapsed into
-// an older one by a series or a date bucket. The gate self-test locks this.
 export function paperHeldEventTickers(book?: {
   open_positions: Array<{ event_ticker: string }>;
   closed_positions: Array<{ event_ticker: string }>;
@@ -3264,9 +3235,6 @@ export function paperHeldEventTickers(book?: {
   );
 }
 
-// Why a fetched market cannot reach the gate. A market with no usable
-// two-sided quote is not judged, so the scan names the reason and counts it
-// instead of dropping it quietly.
 export function paperQuoteDropReason(
   ask: number | null,
   bid: number | null
@@ -3277,17 +3245,12 @@ export function paperQuoteDropReason(
   return null;
 }
 
-// Shared "do not chase a market that already paid its target" test. The arb
-// gate and the main entry path both use it.
 function paperMarketAlreadyWon(marketTicker: string): boolean {
   return paperPortfolio.closed_positions.some(
     (p) => p.market_ticker === marketTicker && (p.realized_pnl_cents ?? 0) > 0
   );
 }
 
-// Shared arb entry gate. Both the live tick and the dry-run scan call this, so
-// a change to one check or its order reaches both paths. It is exported so the
-// placement integration test runs the same function the live tick runs.
 export function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResult[] {
   const filterIssues = paperEntryFilterIssues({
     entryPriceCents: input.entryPriceCents,
@@ -3297,6 +3260,7 @@ export function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResul
     isMarginal: true,
     isSurgeOverride: false,
     isArbLane: true,
+    isStructuralOrLiveArb: input.isStructuralOrLiveArb,
     tourGroup: input.tourGroup,
     topAngle: input.topAngle,
     seriesTicker: input.seriesTicker,
@@ -3314,11 +3278,7 @@ export function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResul
     reason: passed ? null : blocker,
     detail: passed ? null : detail,
   });
-  // The array order is the gate order. The scan stops its funnel at the first
-  // failure, so a gate must not move without moving its line here.
   return [
-    // The tick skips an unpriced or thin Ask before this point; the same test
-    // keeps the scan from counting an unquotable market as eligible.
     gate(
       'ask',
       'ask_ok',
@@ -3351,10 +3311,6 @@ export function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResul
   ];
 }
 
-// Entry gates that are not numeric filters. They come from the closed-position
-// replay. A physical profile alone (an age gap) is the weakest support level,
-// below form, W-L record and handedness; the filtered bets that had only that
-// profile netted -22c on the recounted book.
 const PAPER_ENTRY_GATES = ['no-reentry-after-target', 'physical-profile-only'] as const;
 
 function paperTopAngleIsPhysicalProfileOnly(
@@ -3363,10 +3319,6 @@ function paperTopAngleIsPhysicalProfileOnly(
   return /^ESPN Physical Profile/i.test((ap?.top_angle || '').trim());
 }
 
-// Shared any-time lane check. The replay supports the surge trigger only: the
-// recorded momentum bets paid, the live-win trigger has no record. Every entry
-// path and the self-test call this one function so the tuned floors cannot
-// drift apart.
 function paperAnytimeLaneIssues(
   input: {
     bid: number;
@@ -3381,12 +3333,15 @@ function paperAnytimeLaneIssues(
     isLiveMatch: boolean;
     tourGroup: string;
     seriesTicker?: string | null;
+    topAngle?: string | null;
   },
   options: { allowDisabled?: boolean } = {}
 ): string[] {
   const reasons: string[] = [];
   if (!PAPER_RULES.anytime_enabled && !options.allowDisabled) return ['anytime-lane-disabled'];
-  const supportIssue = paperMarketSupportIssue(input.seriesTicker);
+  const supportIssue = paperMarketSupportIssue(input.seriesTicker, {
+    hasSetWinnerParity: paperHasSetWinnerParity(input.topAngle),
+  });
   if (supportIssue) reasons.push(supportIssue);
 
   const detectedMs = Date.parse(input.surgeDetectedAt || '');
@@ -3418,18 +3373,12 @@ function paperAnytimeLaneIssues(
       input.bid >= 20 && input.bid <= 29 ? 'price-band-20-29' : 'price-outside-bands'
     );
   }
-  // The shared floors apply to this lane too. Its own trigger replaces the
-  // edge and margin rules, not the price and confidence floors: the closed
-  // book loses money on every anytime fill under 40c or under 55% model fair.
   if (input.bid < PAPER_RULES.min_entry_price_cents) {
     reasons.push(`price-below-${PAPER_RULES.min_entry_price_cents}`);
   }
   if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
     reasons.push(`fair-below-${PAPER_RULES.min_model_fair_prob}`);
   }
-  // No 68% confidence gate here. On the closed book the lane's 55-68% band
-  // wins 71.4% and makes +136c, so the lane keeps it; the value lane still
-  // holds its picks to 68%.
   if (input.askEdgeCents > PAPER_RULES.anytime_max_ask_edge_cents) {
     reasons.push(`ask-edge-above-${PAPER_RULES.anytime_max_ask_edge_cents}`);
   }
@@ -3445,10 +3394,6 @@ function paperAnytimeLaneIssues(
   return reasons;
 }
 
-// The three execution filters that sit between a gate-passing market and a
-// fill: the spread cap, the event volume floor, and the two-sided book depth.
-// The scan counts them over fresh gate passers so the cost of each filter is
-// visible. These are the live numbers. Nothing here changes a threshold.
 function paperExecutionFilterHits(input: {
   spread: number;
   volume: number;
@@ -3456,8 +3401,15 @@ function paperExecutionFilterHits(input: {
   bidSize: number;
   isLiveMatch: boolean;
   anytimeLane: boolean;
+  isStructuralArb?: boolean;
 }) {
-  const volumeFloor = input.isLiveMatch ? 200 : 300;
+  const volumeFloor = input.isStructuralArb
+    ? 50
+    : input.isLiveMatch
+      ? input.spread <= 2
+        ? 100
+        : 150
+      : 250;
   const spreadCap = input.anytimeLane
     ? PAPER_RULES.momentum_max_spread_cents
     : PAPER_RULES.max_spread_cents;
@@ -3478,13 +3430,9 @@ function paperExecutionFilterHits(input: {
   };
 }
 
-// Looser values for the three placement filters. None of these values is live.
-// The scan counts what each filter would add at each value, with the other two
-// held at their lane live value, so the cost of the shipped thresholds is
-// visible. The live value is always in the list and marked `live`.
 const PAPER_FILTER_LADDER = {
   spread_cap_cents: [2, 4, 6, 8, 10, 100],
-  volume_floor: [2000, 1000, 500, 200, 100, 0],
+  volume_floor: [2000, 1000, 500, 250, 150, 100, 0],
   depth: [
     { ask: 4, bid: 3 },
     { ask: 3, bid: 2 },
@@ -3507,7 +3455,7 @@ function paperFilterLadderRows() {
     })),
     volume_floor: PAPER_FILTER_LADDER.volume_floor.map((value) => ({
       value,
-      live: value === 500,
+      live: value === 250,
       pass: 0,
       placeable: 0,
     })),
@@ -3524,9 +3472,6 @@ function paperFilterLadderRows() {
 
 type PaperFilterLadderRows = ReturnType<typeof paperFilterLadderRows>;
 
-// Count one market into a ladder. `otherLimit` is the number of non-filter
-// blockers (event open, position cap, cash reserve and so on), so `placeable`
-// means this filter value alone would let the bet place.
 function paperFilterLadderCount(
   rows: PaperFilterLadderRows,
   input: {
@@ -3572,30 +3517,13 @@ function paperFilterLadderCount(
   return rows;
 }
 
-// ---------------------------------------------------------------------------
-// One flag-guarded decision point: veto a new entry when the fast feed already
-// lists the match in play.
-//
-// Why it exists. The recorded book shows entries taken while the price was
-// surging (the closest proxy for a live entry) losing badly out of sample. On
-// the last 30% of settled fills they went 7W-21L (25.0%) against 60.4% for the
-// rest, and dropping them lifted that half from 48.1% to 60.4% win rate and
-// from +329c to +516c at settlement (Fisher p = 0.005, 272 settled fills).
-// Full numbers: docs/feed-lead-eval-1211.md and out/feed-lead-eval-1211.json.
-//
-// Why it is off by default. The measured set is the surge proxy, not the feed's
-// own live flag: the feed only exists from 11 Dec, so it has no settled history
-// to replay. Turn it on with FAST_FEED_VETO_IN_PLAY=1 once the feed log has
-// settled outcomes of its own. Nothing else changes when it is off, and no gate
-// or exit-band threshold is touched by it.
+// Fast-feed in-play veto is OFF by default so live matches trade with our
+// Markov live score model. Turn on with FAST_FEED_VETO_IN_PLAY=1 if needed.
 function paperFastFeedVetoEnabled(): boolean {
   const env = (globalThis as any)?.process?.env ?? {};
-  return env.FAST_FEED_VETO_IN_PLAY !== '0';
+  return env.FAST_FEED_VETO_IN_PLAY === '1';
 }
 
-// The feed writes "Last F." and the board writes full names, so use the shared
-// matcher. A missing feed or a missing prediction never vetoes: no data means
-// no opinion.
 function paperFastFeedStateForEvent(
   ap: { player_a_name?: string | null; player_b_name?: string | null } | null | undefined,
   matches: FastFeedMatch[] | null | undefined
@@ -4080,15 +4008,29 @@ function paperPositionExitStyle(p: PaperPosition): 'settlement' | 'maker' {
   return 'settlement';
 }
 
-// The arb and value lanes bet on the model, so a 50c+ fill takes the settlement
-// payout instead of a capped maker exit. One rule for every exit path; a change
-// here reaches the live tick, the absent-market path and the settlement check.
+function paperIsLockedArbPosition(p: PaperPosition): boolean {
+  return Boolean(
+    p.paired_arb_id ||
+      p.arb_kind === 'dutch_locked' ||
+      p.arb_kind === 'cross_market_locked' ||
+      (p.rationale || '').includes('Locked Dutching') ||
+      (p.rationale || '').includes('Cross-Market Parity Locked')
+  );
+}
+
+// High-conviction hold rule: lock-to-settlement without stop-loss ONLY for:
+// - pre-match Favorite lane
+// - paired risk-free Locked Arbs (dutching / 1-1 cross-market)
+// - high-confidence >= 76% picks entered in settlement style.
+// Lower-confidence picks (< 76%) take profit actively and keep a stop-loss.
 function paperPositionHoldsToSettlement(p: PaperPosition): boolean {
   const lane = paperPositionLane(p);
-  if (lane !== 'arb' && lane !== 'value' && lane !== 'instant' && lane !== 'favorite') {
+  if (lane === 'favorite') return true;
+  if (paperIsLockedArbPosition(p)) return true;
+  if (lane !== 'arb' && lane !== 'value' && lane !== 'instant') {
     return false;
   }
-  return paperPositionExitStyle(p) === 'settlement';
+  return paperPositionExitStyle(p) === 'settlement' && (p.model_fair_prob ?? 0) >= 76;
 }
 
 // A resting Ask Sell at fair-1c. It fills as a maker order when the Bid reaches
@@ -4645,32 +4587,29 @@ async function paperTradingTickCore(
           const liveSpread = m.yes_ask !== null ? m.yes_ask - m.yes_bid : null;
 
           // Take profit via resting limit sell (0% Maker Fee when bid/last
-          // reaches target). Every lane takes the target when the bid pays it,
-          // including the lanes that otherwise ride to the result: a profit
-          // that is on the board is banked, and only the stop stays off.
+          // reaches target), EXCEPT paired locked arbs which ride risk-free to 100c settlement.
+          const lockedArb = paperIsLockedArbPosition(pos);
           const holdsToSettlement = paperPositionHoldsToSettlement(pos);
           const makerArb = paperPositionMakerExit(pos);
           const tpHit =
-            m.yes_bid >= pos.target_exit_cents ||
-            (m.last_price !== null &&
-              m.last_price >= pos.target_exit_cents &&
-              m.yes_bid >= pos.target_exit_cents - 1);
+            !lockedArb &&
+            (m.yes_bid >= pos.target_exit_cents ||
+              (m.last_price !== null &&
+                m.last_price >= pos.target_exit_cents &&
+                m.yes_bid >= pos.target_exit_cents - 1));
           const tpExitPrice = Math.max(m.yes_bid, pos.target_exit_cents);
           const tpFeeSaved = calcKalshiTakerFeeCents(pos.contracts, tpExitPrice);
           const tpMakerProceeds = pos.contracts * tpExitPrice;
-          // No profit cap: keep the position open when the model still sees
-          // more upside or the win is nearly certain.
           const peakBid = Math.max(m.yes_bid, pos.peak_bid_cents ?? 0);
           if (pos.peak_bid_cents !== peakBid) {
             pos.peak_bid_cents = peakBid;
             mutated = true;
           }
           const holdReason =
-            holdsToSettlement || makerArb ? null : paperHoldReason(pos, liveEntry.event, m);
+            holdsToSettlement || makerArb || lockedArb
+              ? null
+              : paperHoldReason(pos, liveEntry.event, m);
           const trailStopLevel = Math.max(1, peakBid - PAPER_RULES.trailing_stop_cents);
-          // Hold past the target only when the bid has paid the target. When
-          // only last_price reached it, the resting target order would have
-          // filled, so take that fill instead of holding for more.
           const targetPaidByBid = m.yes_bid >= pos.target_exit_cents;
 
           // A held winner sells with a resting maker order at the trail level.
@@ -4908,6 +4847,7 @@ async function paperTradingTickCore(
         // stored bid. A board market with no quote must go to the result check.
         const storedTp =
           !liveEntry &&
+          !paperIsLockedArbPosition(pos) &&
           storedBid > 0 &&
           storedBid >= pos.target_exit_cents;
         const storedSl =
@@ -5239,6 +5179,9 @@ async function paperTradingTickCore(
 
       const candidates: CandidateTrade[] = [];
 
+      const fastFeedVetoOn = paperFastFeedVetoEnabled();
+      const fastFeedMatches = getFastFeedCached()?.matches ?? null;
+
       for (const ev of openEvents) {
         if (ev.tour_group === 'Grand Slam & Futures') continue;
         if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
@@ -5246,12 +5189,29 @@ async function paperTradingTickCore(
         const lastClosedMs = lastClosedByEvent.get(ev.event_ticker) ?? null;
 
         const ap = ev.auto_prediction;
+        const feedState = paperFastFeedStateForEvent(ap, fastFeedMatches);
+        if (ap.match_state === 'post' || feedState === 'post') continue;
+
         const isLiveMatch = paperPredictionIsInPlay(ap);
+        const isSetParity = paperHasSetWinnerParity(ap.top_angle);
         const eventVolume = Math.max(
           ev.total_volume_24h,
           ev.markets.reduce((sum, m) => sum + m.volume, 0)
         );
-        if (eventVolume < (isLiveMatch ? 200 : 500)) continue;
+        const bestSpread = ev.markets.reduce((min, m) => {
+          if (m.yes_ask !== null && m.yes_bid !== null && m.yes_bid > 0) {
+            return Math.min(min, m.yes_ask - m.yes_bid);
+          }
+          return min;
+        }, 999);
+        const minEventVolume = isSetParity
+          ? 50
+          : isLiveMatch
+            ? bestSpread <= 2
+              ? 100
+              : 150
+            : 250;
+        if (eventVolume < minEventVolume) continue;
 
         const statA = ap.player_a_stats;
         const statB = ap.player_b_stats;
@@ -5263,6 +5223,7 @@ async function paperTradingTickCore(
             (statA?.season_wins ?? 0) > 0 ||
             (statB?.season_wins ?? 0) > 0 ||
             isLiveMatch ||
+            isSetParity ||
             ap.surge_alert?.urgency === 'Imminent' ||
             ap.surge_alert?.urgency === 'Accelerating'
         );
@@ -5274,15 +5235,10 @@ async function paperTradingTickCore(
           const ask = m.yes_ask;
           const bid = m.yes_bid;
           if (ask === null || bid === null || bid <= 0) continue;
-          // The maker fill is at the bid, so apply the price band to the bid.
-          // The shared gate band, not the old 30-60c value band: a 61-85c
-          // favourite that clears the gate must reach the filter.
           const inPriceBand =
             bid >= PAPER_RULES.min_entry_price_cents &&
             bid <= PAPER_RULES.arb_price_range_cents[1];
           const spread = ask - bid;
-          // The hard spread limit; the any-time lane may use the wider
-          // momentum limit. The exact lane spread check is below.
           if (
             spread >
             Math.max(
@@ -5304,8 +5260,6 @@ async function paperTradingTickCore(
           const askEdge = Math.round((fairProb - ask) * 10) / 10;
           const entryFee1 = calcKalshiTakerFeeCents(1, ask);
 
-          // Momentum path: ride a live surge or a fast price move when the
-          // projected exit still pays more than the ask and the fee.
           const surgeForThisSide =
             ap.surge_alert && namesMatch(ap.surge_alert.player_name, mName)
               ? ap.surge_alert
@@ -5319,8 +5273,6 @@ async function paperTradingTickCore(
           const fastMove =
             priceMove >= PAPER_RULES.momentum_min_price_move_cents;
           const surgeTarget = surgeHot ? surgeForThisSide?.projected_target_prob ?? null : null;
-          // Project the gain from what the market already did. No extra
-          // discount factor: the surge target or the measured move is used.
           const momentumGain =
             Math.round(
               (surgeTarget !== null
@@ -5335,8 +5287,6 @@ async function paperTradingTickCore(
             momentumGain >= PAPER_RULES.momentum_min_gain_cents &&
             momentumGain - entryFee1 >= PAPER_RULES.momentum_min_net_gain_cents;
 
-          // Any-time lane, replay-tuned. The surge must be an urgent event and
-          // fresh, and the bet must clear the Bid edge, spread and depth floors.
           const bidEdge = Math.round((fairProb - bid) * 10) / 10;
           const isMakerCandidate = paperCanUseMakerAtBid({
             isLiveMatch,
@@ -5357,9 +5307,9 @@ async function paperTradingTickCore(
             isLiveMatch,
             tourGroup: ev.tour_group,
             seriesTicker: ev.series_ticker,
+            topAngle: ap.top_angle ?? null,
           });
           const anytimeProfit = anytimeIssues.length === 0;
-          // Pre-match calm two-sided books execute as 0%-fee resting Maker orders at the bid.
           const plannedIsMaker = isMakerCandidate && !anytimeProfit && !isMomentum;
           const plannedEntryPrice = plannedIsMaker ? bid : ask;
           const plannedFee1 = plannedIsMaker ? 0 : entryFee1;
@@ -5368,12 +5318,10 @@ async function paperTradingTickCore(
           const expectedRoiPct =
             Math.round((netEv1 / (plannedEntryPrice + plannedFee1)) * 1000) / 10;
 
-          // Instant buy-now test: requires calm spread (<= max_spread_cents) and positive net EV.
           const instantNetEv = fairProb - ask - entryFee1;
           const instantCandidate =
             spread <= PAPER_RULES.max_spread_cents &&
             (plannedIsMaker ? netEv1 : instantNetEv) >= PAPER_RULES.instant_min_net_ev_cents;
-          // Favourite lane: pre-match 75-85c non-Challenger favorite with non-negative model edge.
           const favoriteIssues = paperFavoriteEntryIssues({
             askCents: plannedEntryPrice,
             fairProb,
@@ -5395,7 +5343,7 @@ async function paperTradingTickCore(
           }
           if (
             isLiveMatch &&
-            (kalshiMid >= 85 || kalshiMid <= 15) &&
+            (kalshiMid >= 86 || kalshiMid <= 14) &&
             !anytimeProfit &&
             !instantCandidate &&
             !favoriteCandidate
@@ -5533,18 +5481,384 @@ async function paperTradingTickCore(
         }
       }
 
-      // 1.5 Cross-Feed Arbitrage Scan (Comparing Kalshi Ask with consensus model probabilities & external feed consensus)
+      // 1.5 Multi-Strategy Arbitrage Engine
+      // Strategies: (1) Locked Two-Sided Dutching, (2) Cross-Market MATCH vs SETWINNER (1-1 locked + parity),
+      // (3) Fast-Feed Live Score Latency Arb across all tours, (4) Expanded Consensus Arb (ATP/WTA/ITF/Team)
       const activeArbOpps: CrossFeedArbitrageOpportunity[] = [];
       let detectedArbCount = 0;
       let executedArbCount = 0;
-      let arbProfitCents = 0;
 
+      const scoreboardMatches =
+        getCached<EspnRecentMatch[]>('espn_scoreboard_matches') ?? [];
+      const openMatchEventsByKey = new Map<string, ReturnType<typeof normalizeEvent>>();
       for (const ev of openEvents) {
+        if (ev.tour_group === 'Grand Slam & Futures') continue;
+        if (ev.markets.length !== 2 || /DOUBLES|SETWINNER/i.test(ev.series_ticker)) continue;
+        const matchKey = ev.event_ticker.split('-').slice(1).join('-').toUpperCase();
+        if (matchKey) openMatchEventsByKey.set(matchKey, ev);
+      }
+
+      const bookBudgetState = () => {
+        const currentOpenCost = paperPortfolio.open_positions.reduce(
+          (sum, p) => sum + p.total_cost_cents,
+          0
+        );
+        const currentOpenMtm = paperPortfolio.open_positions.reduce(
+          (sum, p) => sum + computePositionMarkValueCents(p),
+          0
+        );
+        const currentEquity = paperPortfolio.cash_cents + currentOpenMtm;
+        const arbMaxDeploy = paperDeployCapCents(
+          paperPortfolio.cash_cents,
+          currentOpenCost
+        );
+        const arbMaxSingle = Math.floor(
+          (currentEquity * PAPER_RULES.max_risk_per_trade_pct) / 100
+        );
+        return {
+          currentOpenCost,
+          currentEquity,
+          arbMaxDeploy,
+          arbMaxSingle,
+          deployRoom: arbMaxDeploy - currentOpenCost,
+        };
+      };
+
+      const executePairedLockedArb = (params: {
+        arbKind: 'dutch_locked' | 'cross_market_locked';
+        eventA: ReturnType<typeof normalizeEvent>;
+        marketA: ReturnType<typeof normalizeMarket>;
+        playerA: string;
+        oppA: string;
+        eventB: ReturnType<typeof normalizeEvent>;
+        marketB: ReturnType<typeof normalizeMarket>;
+        playerB: string;
+        oppB: string;
+        lockedProfit1: number;
+        label: string;
+      }) => {
+        if (!paperPortfolio.bot_enabled) return false;
+        if (paperPortfolio.open_positions.length + 2 > PAPER_RULES.max_open_positions) return false;
+        if (
+          alreadyTradedEvents.has(params.eventA.event_ticker) ||
+          alreadyTradedEvents.has(params.eventB.event_ticker)
+        ) {
+          return false;
+        }
+        const askA = params.marketA.yes_ask;
+        const askB = params.marketB.yes_ask;
+        if (askA === null || askB === null || askA <= 0 || askB <= 0) return false;
+        const feeA1 = calcKalshiTakerFeeCents(1, askA);
+        const feeB1 = calcKalshiTakerFeeCents(1, askB);
+        const pairCost1 = askA + askB + feeA1 + feeB1;
+        const b = bookBudgetState();
+        const maxPairBudget = Math.min(
+          paperPortfolio.cash_cents,
+          b.deployRoom,
+          Math.max(pairCost1, Math.floor(b.currentEquity * 0.24))
+        );
+        const qty = Math.min(
+          3,
+          Math.floor(params.marketA.yes_ask_size),
+          Math.floor(params.marketB.yes_ask_size),
+          Math.floor(maxPairBudget / pairCost1)
+        );
+        if (qty < 1) return false;
+        const feeA = calcKalshiTakerFeeCents(qty, askA);
+        const feeB = calcKalshiTakerFeeCents(qty, askB);
+        const costA = qty * askA + feeA;
+        const costB = qty * askB + feeB;
+        const totalPairCost = costA + costB;
+        if (
+          totalPairCost > paperPortfolio.cash_cents ||
+          b.currentOpenCost + totalPairCost > b.arbMaxDeploy
+        ) {
+          return false;
+        }
+        const pairedId = `pair_${params.arbKind}_${tickNow}_${Math.random().toString(36).slice(2, 6)}`;
+        const entryIso = new Date(tickNow + 1).toISOString();
+        const legs = [
+          {
+            ev: params.eventA,
+            m: params.marketA,
+            player: params.playerA,
+            opp: params.oppA,
+            ask: askA,
+            fee: feeA,
+            cost: costA,
+          },
+          {
+            ev: params.eventB,
+            m: params.marketB,
+            player: params.playerB,
+            opp: params.oppB,
+            ask: askB,
+            fee: feeB,
+            cost: costB,
+          },
+        ];
+        for (let idx = 0; idx < legs.length; idx++) {
+          const leg = legs[idx];
+          const pos: PaperPosition = {
+            id: `paper_arb_${tickNow}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+            event_ticker: leg.ev.event_ticker,
+            series_ticker: leg.ev.series_ticker,
+            market_ticker: leg.m.ticker,
+            tour_group: leg.ev.tour_group,
+            title: leg.ev.title,
+            player_name: leg.player,
+            opponent_name: leg.opp,
+            side: 'yes',
+            contracts: qty,
+            entry_price_cents: leg.ask,
+            entry_fee_cents: leg.fee,
+            total_cost_cents: leg.cost,
+            order_type: 'market',
+            execution_style: 'taker',
+            maker_fee_saved_cents: 0,
+            spread_captured_cents: 0,
+            entry_lane: 'arb',
+            exit_style: 'settlement',
+            paired_arb_id: pairedId,
+            arb_kind: params.arbKind,
+            model_fair_prob: 100 - (legs[1 - idx].ask + Math.round(params.lockedProfit1 / 2)),
+            kalshi_mid_at_entry: leg.m.yes_bid ? Math.round((leg.ask + leg.m.yes_bid) / 2) : leg.ask,
+            edge_at_entry_cents: params.lockedProfit1,
+            target_exit_cents: 99,
+            stop_loss_cents: 1,
+            rationale: `${params.label}: ${askA}¢ + ${askB}¢ (+fees) = ${pairCost1}¢ pair cost vs 100¢ locked payout (+${params.lockedProfit1}¢/contract risk-free)`,
+            current_bid_cents: leg.m.yes_bid,
+            current_ask_cents: leg.ask,
+            unrealized_pnl_cents: qty * (leg.m.yes_bid || leg.ask) - leg.cost,
+            exit_price_cents: null,
+            exit_fee_cents: 0,
+            realized_pnl_cents: null,
+            status: 'open',
+            opened_at: entryIso,
+            updated_at: entryIso,
+            closed_at: null,
+          };
+          paperPortfolio.cash_cents -= leg.cost;
+          paperPortfolio.total_fees_cents += leg.fee;
+          paperPortfolio.open_positions.unshift(pos);
+          paperPortfolio.trade_history.unshift({
+            id: `trade_${pos.id}_entry`,
+            position_id: pos.id,
+            ts: entryIso,
+            action: 'BUY',
+            side: 'yes',
+            contracts: qty,
+            price_cents: leg.ask,
+            fee_cents: leg.fee,
+            order_type: 'market',
+            execution_style: 'taker',
+            net_cash_impact_cents: -leg.cost,
+            player_name: leg.player,
+            opponent_name: leg.opp,
+            tour_group: leg.ev.tour_group,
+            market_ticker: leg.m.ticker,
+            event_ticker: leg.ev.event_ticker,
+            series_ticker: leg.ev.series_ticker,
+            realized_pnl_cents: null,
+            roi_pct: null,
+            note: `${params.label} leg ${idx + 1}/2 BUY ${qty}x ${leg.player} @ ${leg.ask}¢ (+${params.lockedProfit1}¢ locked pair)`,
+          });
+        }
+        alreadyTradedEvents.add(params.eventA.event_ticker);
+        alreadyTradedEvents.add(params.eventB.event_ticker);
+        executedArbCount += 1;
+        actions.push(
+          `LOCKED ARB ${qty}x ${params.label} (+${params.lockedProfit1 * qty}¢ risk-free)`
+        );
+        mutated = true;
+        return true;
+      };
+
+      // 1.5A Two-Sided Locked Dutching Arb across any 2-market non-doubles event
+      for (const ev of openEvents) {
+        if (ev.tour_group === 'Grand Slam & Futures' || ev.markets.length !== 2) continue;
+        if (/DOUBLES/i.test(ev.series_ticker)) continue;
+        const ap = ev.auto_prediction;
+        const feedState = ap ? paperFastFeedStateForEvent(ap, fastFeedMatches) : null;
+        if (ap?.match_state === 'post' || feedState === 'post') continue;
+
+        const [m0, m1] = ev.markets;
+        if (
+          m0.yes_ask === null ||
+          m1.yes_ask === null ||
+          m0.yes_ask <= 0 ||
+          m1.yes_ask <= 0 ||
+          m0.yes_ask >= 98 ||
+          m1.yes_ask >= 98 ||
+          m0.yes_ask_size < 2 ||
+          m1.yes_ask_size < 2
+        ) {
+          continue;
+        }
+        const pairCost1 =
+          m0.yes_ask +
+          m1.yes_ask +
+          calcKalshiTakerFeeCents(1, m0.yes_ask) +
+          calcKalshiTakerFeeCents(1, m1.yes_ask);
+        const lockedProfit1 = 100 - pairCost1;
+        if (lockedProfit1 >= 1) {
+          detectedArbCount += 1;
+          const p0 = cleanPlayerName(m0.yes_sub_title || m0.title);
+          const p1 = cleanPlayerName(m1.yes_sub_title || m1.title);
+          const executed = executePairedLockedArb({
+            arbKind: 'dutch_locked',
+            eventA: ev,
+            marketA: m0,
+            playerA: p0,
+            oppA: p1,
+            eventB: ev,
+            marketB: m1,
+            playerB: p1,
+            oppB: p0,
+            lockedProfit1,
+            label: 'Locked Dutching Arb',
+          });
+          activeArbOpps.push({
+            id: `arb_dutch_${ev.event_ticker}_${tickNow}`,
+            event_ticker: ev.event_ticker,
+            series_ticker: ev.series_ticker,
+            market_ticker: m0.ticker,
+            player_name: `${p0} + ${p1}`,
+            opponent_name: 'Risk-Free Pair',
+            tour_group: ev.tour_group,
+            kalshi_ask_cents: m0.yes_ask + m1.yes_ask,
+            external_implied_prob: 100,
+            external_source: 'Locked Two-Sided Dutching Arb',
+            discrepancy_cents: lockedProfit1,
+            expected_roi_pct: Math.round((lockedProfit1 / pairCost1) * 1000) / 10,
+            detected_at: nowIso,
+            status: executed ? 'executed' : 'detected',
+            arb_kind: 'dutch_locked',
+          });
+        }
+      }
+
+      // 1.5B Cross-Market MATCH vs Deciding Set 3 (1-1 exact 1:1 locked & discount arbs)
+      for (const swEv of openEvents) {
+        if (swEv.markets.length !== 2 || !/SETWINNER/i.test(swEv.series_ticker)) continue;
+        const parsedSw = parseSetWinnerEventTicker(swEv.event_ticker);
+        if (!parsedSw || parsedSw.setNumber !== 3) continue;
+        const parentEv = openMatchEventsByKey.get(parsedSw.baseMatchKey);
+        const parentAp = parentEv?.auto_prediction;
+        const swAp = swEv.auto_prediction;
+        if (!parentEv || !parentAp || !swAp) continue;
+        if (
+          parentAp.match_state !== 'in' ||
+          !/^Deciding Set 1:1 Parity/i.test(swAp.top_angle || '')
+        ) {
+          continue;
+        }
+        const [pm0, pm1] = parentEv.markets;
+        const pm0Name = cleanPlayerName(pm0.yes_sub_title || pm0.title);
+        const sw0 = swEv.markets.find((x) =>
+          namesMatch(cleanPlayerName(x.yes_sub_title || x.title), pm0Name)
+        );
+        const sw1 = swEv.markets.find((x) => x !== sw0);
+        if (!sw0 || !sw1) continue;
+        const pm1Name = cleanPlayerName(pm1.yes_sub_title || pm1.title);
+
+        const crossPairs = [
+          {
+            evA: parentEv,
+            mA: pm0,
+            pA: pm0Name,
+            oppA: pm1Name,
+            evB: swEv,
+            mB: sw1,
+            pB: pm1Name,
+            oppB: pm0Name,
+          },
+          {
+            evA: swEv,
+            mA: sw0,
+            pA: pm0Name,
+            oppA: pm1Name,
+            evB: parentEv,
+            mB: pm1,
+            pB: pm1Name,
+            oppB: pm0Name,
+          },
+        ];
+        for (const pair of crossPairs) {
+          if (
+            pair.mA.yes_ask === null ||
+            pair.mB.yes_ask === null ||
+            pair.mA.yes_ask <= 0 ||
+            pair.mB.yes_ask <= 0 ||
+            pair.mA.yes_ask_size < 2 ||
+            pair.mB.yes_ask_size < 2
+          ) {
+            continue;
+          }
+          const pairCost1 =
+            pair.mA.yes_ask +
+            pair.mB.yes_ask +
+            calcKalshiTakerFeeCents(1, pair.mA.yes_ask) +
+            calcKalshiTakerFeeCents(1, pair.mB.yes_ask);
+          const lockedProfit1 = 100 - pairCost1;
+          if (lockedProfit1 >= 1) {
+            detectedArbCount += 1;
+            const executed = executePairedLockedArb({
+              arbKind: 'cross_market_locked',
+              eventA: pair.evA,
+              marketA: pair.mA,
+              playerA: pair.pA,
+              oppA: pair.oppA,
+              eventB: pair.evB,
+              marketB: pair.mB,
+              playerB: pair.pB,
+              oppB: pair.oppB,
+              lockedProfit1,
+              label: 'Cross-Market Parity Locked (MATCH vs Set 3)',
+            });
+            activeArbOpps.push({
+              id: `arb_cross_${swEv.event_ticker}_${tickNow}`,
+              event_ticker: swEv.event_ticker,
+              series_ticker: swEv.series_ticker,
+              market_ticker: pair.mA.ticker,
+              player_name: `${pair.pA} (M) + ${pair.pB} (S3)`,
+              opponent_name: '1-1 Set Parity Lock',
+              tour_group: swEv.tour_group,
+              kalshi_ask_cents: pair.mA.yes_ask + pair.mB.yes_ask,
+              external_implied_prob: 100,
+              external_source: 'Cross-Market Parity Locked (MATCH vs Set 3)',
+              discrepancy_cents: lockedProfit1,
+              expected_roi_pct: Math.round((lockedProfit1 / pairCost1) * 1000) / 10,
+              detected_at: nowIso,
+              status: executed ? 'executed' : 'detected',
+              arb_kind: 'cross_market_locked',
+            });
+            break;
+          }
+        }
+      }
+
+      // 1.5C Single-Leg Cross-Market Parity, Fast-Feed Live Latency & Consensus Arb
+      for (const ev of openEvents) {
+        if (ev.tour_group === 'Grand Slam & Futures') continue;
         if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
         const ap = ev.auto_prediction;
+        const feedState = paperFastFeedStateForEvent(ap, fastFeedMatches);
+        if (ap.match_state === 'post' || feedState === 'post') continue;
+
         const eventTicker = ev.event_ticker;
         const seriesTicker = ev.series_ticker;
         const tourGroup = ev.tour_group;
+        const isSetParity = paperHasSetWinnerParity(ap.top_angle);
+        const liveScoreMatch =
+          scoreboardMatches.find(
+            (sm) =>
+              sm.state === 'in' &&
+              ((namesMatch(sm.player1, ap.player_a_name) &&
+                namesMatch(sm.player2, ap.player_b_name)) ||
+                (namesMatch(sm.player1, ap.player_b_name) &&
+                  namesMatch(sm.player2, ap.player_a_name)))
+          ) || null;
 
         for (let i = 0; i < 2; i++) {
           const m = ev.markets[i];
@@ -5558,12 +5872,43 @@ async function paperTradingTickCore(
           const isA = namesMatch(playerName, ap.player_a_name) || playerName === ap.player_a_name;
           const modelProb = isA ? ap.player_a_prob : ap.player_b_prob;
 
-          // If consensus model probability significantly exceeds Kalshi ask (e.g. model says 72% vs Kalshi ask 58%), that is an arbitrage mispricing
+          let hasFastFeedScoreLead = false;
+          if (liveScoreMatch) {
+            const parsedLive = parseScoreMatchGamesAndState(liveScoreMatch, playerName);
+            const curPair =
+              parsedLive.setPairsA.length > 0
+                ? parsedLive.setPairsA[parsedLive.setPairsA.length - 1]
+                : [0, 0];
+            const curGamesLead = curPair[0] - curPair[1];
+            hasFastFeedScoreLead =
+              parsedLive.setsA > parsedLive.setsB ||
+              (parsedLive.setsA >= parsedLive.setsB && curGamesLead >= 2) ||
+              (parsedLive.setsA >= parsedLive.setsB &&
+                curGamesLead >= 1 &&
+                parsedLive.serverA === 'a');
+          }
+          const isStructuralOrLiveArb = isSetParity || hasFastFeedScoreLead;
+          const arbKind:
+            | 'cross_market_parity'
+            | 'fast_feed_live'
+            | 'consensus' = isSetParity
+            ? 'cross_market_parity'
+            : hasFastFeedScoreLead
+              ? 'fast_feed_live'
+              : 'consensus';
+
           const discrepancyCents = Math.round((modelProb - ask) * 10) / 10;
-          if (paperArbIsEligible(discrepancyCents)) {
+          const minEdgeRequired = isStructuralOrLiveArb ? 5.0 : PAPER_ARB_MIN_EDGE_CENTS;
+          if (discrepancyCents >= minEdgeRequired) {
             detectedArbCount += 1;
-            const arbId = `arb_${eventTicker}_${m.ticker}_${tickNow}`;
+            const arbId = `arb_${arbKind}_${eventTicker}_${m.ticker}_${tickNow}`;
             const expectedRoi = Math.round((discrepancyCents / ask) * 1000) / 10;
+            const sourceLabel =
+              arbKind === 'cross_market_parity'
+                ? 'Cross-Market Set Parity Arb'
+                : arbKind === 'fast_feed_live'
+                  ? 'Fast-Feed Live Score Arb'
+                  : 'Consensus Model & Feed Array';
             const oppItem: CrossFeedArbitrageOpportunity = {
               id: arbId,
               event_ticker: eventTicker,
@@ -5574,29 +5919,15 @@ async function paperTradingTickCore(
               tour_group: tourGroup,
               kalshi_ask_cents: ask,
               external_implied_prob: modelProb,
-              external_source: 'Consensus Model & Feed Array',
+              external_source: sourceLabel,
               discrepancy_cents: discrepancyCents,
               expected_roi_pct: expectedRoi,
               detected_at: nowIso,
               status: 'detected',
+              arb_kind: arbKind,
             };
 
-            // If we have budget and space, auto-execute the arbitrage discrepancy as a guaranteed value grab
-            const currentOpenCost = paperPortfolio.open_positions.reduce(
-              (sum, p) => sum + p.total_cost_cents,
-              0
-            );
-            const currentOpenMtm = paperPortfolio.open_positions.reduce(
-              (sum, p) => sum + computePositionMarkValueCents(p),
-              0
-            );
-            const currentEquity = paperPortfolio.cash_cents + currentOpenMtm;
-            const arbMaxDeploy = paperDeployCapCents(
-              paperPortfolio.cash_cents,
-              currentOpenCost
-            );
-            const arbMaxSingle = Math.floor((currentEquity * PAPER_RULES.max_risk_per_trade_pct) / 100);
-            // The same ordered gate list the scan walks. No bypass.
+            const b = bookBudgetState();
             const arbGates = paperArbGateResults({
               entryPriceCents: ask,
               fairProb: modelProb,
@@ -5604,41 +5935,42 @@ async function paperTradingTickCore(
               tourGroup,
               topAngle: ap.top_angle ?? null,
               seriesTicker,
+              isStructuralOrLiveArb,
               askSize: m.yes_ask_size ?? 0,
               spreadCents: m.yes_bid === null ? 999 : Math.max(0, ask - m.yes_bid),
               botEnabled: paperPortfolio.bot_enabled,
               openPositions: paperPortfolio.open_positions.length,
               eventAlreadyTraded: alreadyTradedEvents.has(eventTicker),
-              // Same rule as the main entry path: do not chase a market that
-              // already paid its target.
               marketAlreadyWon: paperMarketAlreadyWon(m.ticker),
               cashCents: paperPortfolio.cash_cents,
-              deployRoomCents: arbMaxDeploy - currentOpenCost,
+              deployRoomCents: b.deployRoom,
             });
             if (arbGates.every((gate) => gate.passed)) {
-              const maxByBudget = Math.max(1, Math.floor(arbMaxSingle / ask));
+              const maxByBudget = Math.max(1, Math.floor(b.arbMaxSingle / ask));
               const contracts = Math.min(2, maxByBudget, Math.floor(m.yes_ask_size));
               const entryPrice = ask;
               const fee = calcKalshiTakerFeeCents(contracts, entryPrice);
               const totalCost = contracts * entryPrice + fee;
 
-              if (totalCost <= paperPortfolio.cash_cents && currentOpenCost + totalCost <= arbMaxDeploy) {
+              if (
+                totalCost <= paperPortfolio.cash_cents &&
+                b.currentOpenCost + totalCost <= b.arbMaxDeploy
+              ) {
                 executedArbCount += 1;
                 oppItem.status = 'executed';
-                // The target is the model fair minus 1c. The arb lane holds to
-                // settlement, so this level is information, not an exit order.
-                const targetExit = Math.min(99, Math.max(entryPrice + 1, Math.round(modelProb - 1)));
-                const stopLoss = Math.max(2, Math.round(entryPrice * 0.45));
+                const targetExit = Math.min(96, Math.max(entryPrice + 5, Math.round(modelProb - 1)));
+                const stopLoss = Math.max(15, Math.round(entryPrice * 0.55));
                 const entryIso = new Date(tickNow + 1).toISOString();
                 const arbExitStyle = paperArbExitStyleForPrice(ask);
-                // Name the exit the rule chose, so the record cannot say
-                // "hold to settlement" on a position the engine sells at 20m.
+                const holdsNoStop = arbExitStyle === 'settlement' && modelProb >= 76;
                 const arbExitPlan =
                   arbExitStyle === 'maker'
                     ? `resting Ask Sell at fair-1¢, ${Math.round(
                         PAPER_RULES.arb_maker_exit_timeout_ms / 60000
                       )}m timeout, stop ${stopLoss}¢`
-                    : 'hold to settlement, no stop before the result';
+                    : holdsNoStop
+                      ? `high-conviction ${modelProb}% hold to settlement (TP ${targetExit}¢)`
+                      : `active TP ${targetExit}¢ (trailing on live upside) · SL ${stopLoss}¢`;
 
                 const arbPos: PaperPosition = {
                   id: `paper_arb_${tickNow}_${Math.random().toString(36).slice(2, 5)}`,
@@ -5659,13 +5991,14 @@ async function paperTradingTickCore(
                   maker_fee_saved_cents: 0,
                   spread_captured_cents: 0,
                   entry_lane: 'arb',
+                  arb_kind: arbKind,
                   model_fair_prob: modelProb,
                   kalshi_mid_at_entry: isA ? ap.player_a_kalshi : ap.player_b_kalshi,
                   edge_at_entry_cents: discrepancyCents,
                   target_exit_cents: targetExit,
                   stop_loss_cents: stopLoss,
                   exit_style: arbExitStyle,
-                  rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI) · ${arbExitPlan}`,
+                  rationale: `${sourceLabel}: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI) · ${arbExitPlan}`,
                   current_bid_cents: m.yes_bid,
                   current_ask_cents: ask,
                   unrealized_pnl_cents: contracts * (m.yes_bid || entryPrice) - totalCost,
@@ -5682,7 +6015,7 @@ async function paperTradingTickCore(
                 paperPortfolio.total_fees_cents += fee;
                 paperPortfolio.open_positions.unshift(arbPos);
 
-                const arbTrade: PaperTradeExecution = {
+                paperPortfolio.trade_history.unshift({
                   id: `trade_${arbPos.id}_entry`,
                   position_id: arbPos.id,
                   ts: entryIso,
@@ -5702,11 +6035,12 @@ async function paperTradingTickCore(
                   series_ticker: seriesTicker,
                   realized_pnl_cents: null,
                   roi_pct: null,
-                  note: `Cross-Feed Arb BUY ${contracts}x ${playerName} @ ${entryPrice}¢ (+${discrepancyCents}¢ model consensus edge)`,
-                };
-                paperPortfolio.trade_history.unshift(arbTrade);
+                  note: `${sourceLabel} BUY ${contracts}x ${playerName} @ ${entryPrice}¢ (+${discrepancyCents}¢ edge)`,
+                });
                 alreadyTradedEvents.add(eventTicker);
-                actions.push(`ARB EXECUTE ${contracts}x ${playerName} @ ${entryPrice}¢ (+${discrepancyCents}¢ discrepancy)`);
+                actions.push(
+                  `ARB EXECUTE [${arbKind}] ${contracts}x ${playerName} @ ${entryPrice}¢ (+${discrepancyCents}¢)`
+                );
                 mutated = true;
               }
             }
@@ -5726,16 +6060,10 @@ async function paperTradingTickCore(
         total_detected: existingArbStats.total_detected + detectedArbCount,
         total_executed: existingArbStats.total_executed + executedArbCount,
         total_profit_cents: existingArbStats.total_profit_cents,
-        active_opportunities: activeArbOpps.slice(0, 15),
+        active_opportunities: activeArbOpps.slice(0, 20),
       };
 
       candidates.sort((a, b) => b.score - a.score);
-
-      // One flag-guarded decision point. See paperFastFeedVetoesEvent: with
-      // FAST_FEED_VETO_IN_PLAY=1 the fast feed's in-play state blocks the entry.
-      // Off by default, so the shipped behaviour is unchanged.
-      const fastFeedVetoOn = paperFastFeedVetoEnabled();
-      const fastFeedMatches = getFastFeedCached()?.matches ?? null;
 
       for (const c of candidates) {
         if (paperPortfolio.open_positions.length >= PAPER_RULES.max_open_positions) break;
@@ -5826,8 +6154,8 @@ async function paperTradingTickCore(
           ) {
             const targetExit = c.isMomentum
               ? Math.min(95, Math.max(entryPrice + 4, Math.round(c.ask + c.momentumGain)))
-              : Math.min(95, Math.max(entryPrice + 6, Math.round(c.fairProb - 1)));
-            const stopLoss = Math.max(2, Math.round(entryPrice * 0.5));
+              : Math.min(95, Math.max(entryPrice + 5, Math.round(c.fairProb - 1)));
+            const stopLoss = Math.max(15, Math.round(entryPrice * 0.55));
             const estExitFeeNow = calcKalshiTakerFeeCents(contracts, c.bid);
             const initUnrealized = contracts * c.bid - estExitFeeNow - totalCost;
             const entryIso = new Date(tickNow + 1).toISOString();
@@ -6406,6 +6734,186 @@ function computePlayerFatigueTravel(params: {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Best-of-3 Live Tennis Markov Model (set, game, point & server aware).
+// Gives calibrated real-time win probabilities for both MATCH and SETWINNER.
+// ---------------------------------------------------------------------------
+function solveSingleSetProbFromMatchProb(pMatch: number): number {
+  const target = Math.max(0.01, Math.min(0.99, pMatch));
+  let lo = 0.01;
+  let hi = 0.99;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    const f = mid * mid * (3 - 2 * mid);
+    if (f < target) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+function computeGamePointWinProb(pServeWin: number, ptsServer: string | null, ptsReceiver: string | null): number {
+  const mapPt = (s: string | null): number => {
+    if (!s) return 0;
+    const u = s.trim().toUpperCase();
+    if (u === 'A' || u === 'AD') return 4;
+    const n = Number(u);
+    if (!Number.isFinite(n)) return 0;
+    if (n === 0) return 0;
+    if (n === 15) return 1;
+    if (n === 30) return 2;
+    if (n === 40) return 3;
+    return Math.min(3, Math.max(0, Math.round(n)));
+  };
+  let a = mapPt(ptsServer);
+  let b = mapPt(ptsReceiver);
+  if (ptsServer?.trim().toUpperCase() === 'A' || ptsServer?.trim().toUpperCase() === 'AD') {
+    a = 4;
+    b = 3;
+  } else if (ptsReceiver?.trim().toUpperCase() === 'A' || ptsReceiver?.trim().toUpperCase() === 'AD') {
+    a = 3;
+    b = 4;
+  }
+  const p = Math.max(0.25, Math.min(0.9, pServeWin));
+  const q = 1 - p;
+  const deuce = (p * p) / (p * p + q * q);
+  const memo = new Map<number, number>();
+  const dp = (x: number, y: number): number => {
+    if (x >= 4 && x - y >= 2) return 1;
+    if (y >= 4 && y - x >= 2) return 0;
+    if (x >= 3 && y >= 3) {
+      if (x === y) return deuce;
+      if (x === y + 1) return p + q * deuce;
+      return p * deuce;
+    }
+    const key = x * 16 + y;
+    const cached = memo.get(key);
+    if (cached !== undefined) return cached;
+    const val = p * dp(x + 1, y) + q * dp(x, y + 1);
+    memo.set(key, val);
+    return val;
+  };
+  return dp(a, b);
+}
+
+function computeLiveSetWinProbDP(params: {
+  gamesA: number;
+  gamesB: number;
+  pointsA?: string | null;
+  pointsB?: string | null;
+  server?: 'a' | 'b' | null;
+  baseSetProbA: number;
+}): number {
+  const { gamesA, gamesB, pointsA = null, pointsB = null, server = null, baseSetProbA } = params;
+  if ((gamesA >= 6 && gamesA - gamesB >= 2) || gamesA === 7) return 0.995;
+  if ((gamesB >= 6 && gamesB - gamesA >= 2) || gamesB === 7) return 0.005;
+
+  const clampedSet = Math.max(0.03, Math.min(0.97, baseSetProbA));
+  const setLogit = Math.log(clampedSet / (1 - clampedSet));
+  const pPtHoldBase = 0.625;
+  const basePtLogit = Math.log(pPtHoldBase / (1 - pPtHoldBase));
+  const pServePtA = sigmoid(basePtLogit + setLogit * 0.17);
+  const pServePtB = sigmoid(basePtLogit - setLogit * 0.17);
+  const pHoldGameA = computeGamePointWinProb(pServePtA, '0', '0');
+  const pHoldGameB = computeGamePointWinProb(pServePtB, '0', '0');
+  const pTiebreakA = sigmoid(setLogit * 0.48);
+
+  if (gamesA === 6 && gamesB === 6) {
+    const tbA = Number(pointsA);
+    const tbB = Number(pointsB);
+    const tbDiff = Number.isFinite(tbA) && Number.isFinite(tbB) ? tbA - tbB : 0;
+    return Math.max(0.02, Math.min(0.98, sigmoid(setLogit * 0.48 + tbDiff * 0.36)));
+  }
+
+  const memo = new Map<number, number>();
+  const dpSet = (x: number, y: number, aServes: boolean): number => {
+    if ((x >= 6 && x - y >= 2) || x === 7) return 1;
+    if ((y >= 6 && y - x >= 2) || y === 7) return 0;
+    if (x === 6 && y === 6) return pTiebreakA;
+    const key = x * 32 + y * 2 + (aServes ? 1 : 0);
+    const cached = memo.get(key);
+    if (cached !== undefined) return cached;
+    const pWinGame = aServes ? pHoldGameA : 1 - pHoldGameB;
+    const val =
+      pWinGame * dpSet(x + 1, y, !aServes) + (1 - pWinGame) * dpSet(x, y + 1, !aServes);
+    memo.set(key, val);
+    return val;
+  };
+
+  if (!pointsA && !pointsB && !server) {
+    return Math.max(0.01, Math.min(0.99, dpSet(gamesA, gamesB, (gamesA + gamesB) % 2 === 0)));
+  }
+
+  const curGameWinA =
+    server === 'b'
+      ? 1 - computeGamePointWinProb(pServePtB, pointsB, pointsA)
+      : computeGamePointWinProb(pServePtA, pointsA, pointsB);
+  const nextAServes = server ? server !== 'a' : (gamesA + gamesB) % 2 === 1;
+  const prob =
+    curGameWinA * dpSet(gamesA + 1, gamesB, nextAServes) +
+    (1 - curGameWinA) * dpSet(gamesA, gamesB + 1, nextAServes);
+  return Math.max(0.005, Math.min(0.995, prob));
+}
+
+function matchProbFromSetsAndCurSet(
+  setsA: number,
+  setsB: number,
+  curSetProbA: number,
+  futureSetProbA: number
+): number {
+  if (setsA >= 2) return 0.995;
+  if (setsB >= 2) return 0.005;
+  if (setsA === 1 && setsB === 1) return curSetProbA;
+  if (setsA === 1 && setsB === 0) return curSetProbA + (1 - curSetProbA) * futureSetProbA;
+  if (setsA === 0 && setsB === 1) return curSetProbA * futureSetProbA;
+  return (
+    curSetProbA * (2 * futureSetProbA - futureSetProbA * futureSetProbA) +
+    (1 - curSetProbA) * (futureSetProbA * futureSetProbA)
+  );
+}
+
+function parseScoreMatchGamesAndState(scoreMatch: EspnRecentMatch, pAName: string): {
+  setsA: number;
+  setsB: number;
+  setPairsA: Array<[number, number]>;
+  pointsA: string | null;
+  pointsB: string | null;
+  serverA: 'a' | 'b' | null;
+} {
+  const p1IsA = namesMatch(scoreMatch.player1, pAName);
+  const setsA = p1IsA ? scoreMatch.setsWon1 : scoreMatch.setsWon2;
+  const setsB = p1IsA ? scoreMatch.setsWon2 : scoreMatch.setsWon1;
+  let setPairsA: Array<[number, number]> = [];
+
+  if (Array.isArray(scoreMatch.setsPlayed) && scoreMatch.setsPlayed.length > 0) {
+    setPairsA = scoreMatch.setsPlayed.map(([g1, g2]) => (p1IsA ? [g1, g2] : [g2, g1]));
+  } else {
+    const rawPairs = scoreMatch.score.includes(' ')
+      ? scoreMatch.score.match(/(\d+)\s*-\s*(\d+)/g) || []
+      : [];
+    for (const pair of rawPairs) {
+      const [s1, s2] = pair.split('-').map(Number);
+      if (Number.isFinite(s1) && Number.isFinite(s2)) {
+        setPairsA.push(p1IsA ? [s1, s2] : [s2, s1]);
+      }
+    }
+  }
+
+  const pointsA = p1IsA ? (scoreMatch.points1 ?? null) : (scoreMatch.points2 ?? null);
+  const pointsB = p1IsA ? (scoreMatch.points2 ?? null) : (scoreMatch.points1 ?? null);
+  const serverA: 'a' | 'b' | null =
+    scoreMatch.server === '1'
+      ? p1IsA
+        ? 'a'
+        : 'b'
+      : scoreMatch.server === '2'
+        ? p1IsA
+          ? 'b'
+          : 'a'
+        : null;
+
+  return { setsA, setsB, setPairsA, pointsA, pointsB, serverA };
+}
+
 function computeDynamicInPlayProb(params: {
   preMatchPriorA: number;
   liveKalshiA: number;
@@ -6436,7 +6944,8 @@ function computeDynamicInPlayProb(params: {
   const isLiveEspn = scoreMatch?.state === 'in';
   const marketMoved =
     baselineKalshiA !== undefined && Math.abs(liveKalshiA - baselineKalshiA) >= 3.5;
-  const hasActiveTape = volume24h >= 25 && (Math.abs((liveStatsA?.momentum_cents ?? 0)) >= 3 || marketMoved);
+  const hasActiveTape =
+    volume24h >= 25 && (Math.abs(liveStatsA?.momentum_cents ?? 0) >= 3 || marketMoved);
 
   const progression: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement' = isFinished
     ? 'Late Match Settlement'
@@ -6449,43 +6958,76 @@ function computeDynamicInPlayProb(params: {
   const priorLogit = Math.log(priorClamped / (1 - priorClamped));
   const kalshiLogit = Math.log(kalshiClamped / (1 - kalshiClamped));
 
-  // Blend prior & live market according to match state
-  const liveWeight = isFinished ? 0.85 : isLiveEspn || marketMoved ? 0.68 : 0.25;
-  let z = priorLogit * (1 - liveWeight) + kalshiLogit * liveWeight;
+  let z = 0;
 
-  // Apply live ESPN set-score lead adjustment if match is in progress.
-  // Also use the per-set games (for example "6-4 3-2") so the current set
-  // lead and total games won are real model inputs, not only sets won.
+  if (scoreMatch && scoreMatch.state === 'post' && scoreMatch.winnerName) {
+    const aWon = namesMatch(scoreMatch.winnerName, pAName);
+    return { dynamicProbA: aWon ? 98 : 2, progression: 'Late Match Settlement' };
+  }
+
   if (scoreMatch && scoreMatch.state === 'in') {
-    const p1IsA = namesMatch(scoreMatch.player1, pAName);
-    const setsA = p1IsA ? scoreMatch.setsWon1 : scoreMatch.setsWon2;
-    const setsB = p1IsA ? scoreMatch.setsWon2 : scoreMatch.setsWon1;
-    z += (setsA - setsB) * 0.45;
+    const parsed = parseScoreMatchGamesAndState(scoreMatch, pAName);
+    const totalCompletedGames = parsed.setPairsA.reduce((s, [a, b]) => s + a + b, 0);
 
-    // Only read per-set games from a real game list. A sets-only score such as
-    // "2-1" (what the fast feed supplies) is not a game score, and reading it
-    // as one would count the set lead twice.
-    const pairs = scoreMatch.score.includes(' ')
-      ? scoreMatch.score.match(/(\d+)\s*-\s*(\d+)/g) || []
-      : [];
+    // Use opening baseline Kalshi + pre-match prior when available so we don't
+    // double-count already-completed sets into live Markov prior strength.
+    const anchorKalshi =
+      baselineKalshiA !== undefined && baselineKalshiA >= 5 && baselineKalshiA <= 95
+        ? baselineKalshiA / 100
+        : totalCompletedGames <= 2 && parsed.setsA === 0 && parsed.setsB === 0
+          ? kalshiClamped
+          : priorClamped;
+    const baseMatchP = Math.max(
+      0.08,
+      Math.min(0.92, 0.45 * priorClamped + 0.55 * anchorKalshi)
+    );
+    const baseSetP = solveSingleSetProbFromMatchProb(baseMatchP);
+
+    // Mild Bayesian live performance adjustment from cumulative game margin
     let gamesA = 0;
     let gamesB = 0;
-    let currentSetLead = 0;
-    pairs.forEach((pair, index) => {
-      const parts = pair.split('-');
-      const g1 = Number(parts[0]);
-      const g2 = Number(parts[1]);
-      if (!Number.isFinite(g1) || !Number.isFinite(g2)) return;
-      const a = p1IsA ? g1 : g2;
-      const b = p1IsA ? g2 : g1;
-      gamesA += a;
-      gamesB += b;
-      if (index === pairs.length - 1) currentSetLead = a - b;
-    });
-    if (gamesA + gamesB > 0) {
-      z += Math.max(-0.45, Math.min(0.45, (gamesA - gamesB) * 0.045));
-      z += Math.max(-0.3, Math.min(0.3, currentSetLead * 0.09));
+    for (const [ga, gb] of parsed.setPairsA) {
+      gamesA += ga;
+      gamesB += gb;
     }
+    const perfShiftLogit =
+      gamesA + gamesB >= 6
+        ? Math.max(-0.35, Math.min(0.35, ((gamesA - gamesB) / Math.max(8, gamesA + gamesB)) * 0.85))
+        : 0;
+    const adjSetP = sigmoid(Math.log(baseSetP / (1 - baseSetP)) + perfShiftLogit);
+
+    const activePair =
+      parsed.setPairsA.length > 0
+        ? parsed.setPairsA[parsed.setPairsA.length - 1]
+        : ([0, 0] as [number, number]);
+    const [curGA, curGB] = activePair;
+    const curSetProbA = computeLiveSetWinProbDP({
+      gamesA: curGA,
+      gamesB: curGB,
+      pointsA: parsed.pointsA,
+      pointsB: parsed.pointsB,
+      server: parsed.serverA,
+      baseSetProbA: adjSetP,
+    });
+    const markovMatchA = matchProbFromSetsAndCurSet(
+      parsed.setsA,
+      parsed.setsB,
+      curSetProbA,
+      adjSetP
+    );
+    const markovLogit = Math.log(
+      Math.max(0.01, Math.min(0.99, markovMatchA)) /
+        (1 - Math.max(0.01, Math.min(0.99, markovMatchA)))
+    );
+
+    // Blend Markov live state with current Kalshi live price. Give Markov
+    // strong authority (58%) when per-set game telemetry is live so Flashscore
+    // score leads surface before stale Kalshi quotes adjust.
+    const markovWeight = parsed.setPairsA.length > 0 || parsed.setsA !== parsed.setsB ? 0.58 : 0.35;
+    z = markovLogit * markovWeight + kalshiLogit * (1 - markovWeight);
+  } else {
+    const liveWeight = isFinished ? 0.85 : marketMoved ? 0.65 : 0.25;
+    z = priorLogit * (1 - liveWeight) + kalshiLogit * liveWeight;
   }
 
   // Microstructure buy flow / book pressure tilt
@@ -6504,6 +7046,91 @@ function computeDynamicInPlayProb(params: {
 
   const dynamicProbA = Math.max(2, Math.min(98, Math.round(sigmoid(z) * 1000) / 10));
   return { dynamicProbA, progression };
+}
+
+function parseSetWinnerEventTicker(eventTicker: string): {
+  baseMatchKey: string;
+  setNumber: number;
+} | null {
+  const m = /^[A-Z0-9]+?SETWINNER-([A-Z0-9]+)-(\d+)$/i.exec(eventTicker.trim());
+  if (!m) return null;
+  const setNumber = Number(m[2]);
+  if (!Number.isFinite(setNumber) || setNumber < 1 || setNumber > 5) return null;
+  return { baseMatchKey: m[1].toUpperCase(), setNumber };
+}
+
+function deriveSetWinnerFairProb(params: {
+  setNumber: number;
+  parentMatchProbA: number;
+  parentBaselineMatchProbA?: number;
+  parentKalshiProbA: number;
+  scoreMatch?: EspnRecentMatch | null;
+  pAName: string;
+}): { fairProbA: number; isDecidingEquivalent: boolean; note: string } {
+  const { setNumber, parentMatchProbA, parentBaselineMatchProbA, parentKalshiProbA, scoreMatch, pAName } = params;
+  const anchorMatchP = Math.max(
+    0.05,
+    Math.min(0.95, (parentBaselineMatchProbA ?? (0.5 * parentMatchProbA + 0.5 * parentKalshiProbA)) / 100)
+  );
+  const baseSetP = solveSingleSetProbFromMatchProb(anchorMatchP);
+
+  if (scoreMatch && (scoreMatch.state === 'in' || scoreMatch.state === 'post')) {
+    const parsed = parseScoreMatchGamesAndState(scoreMatch, pAName);
+    // Past set already decided?
+    const pastPair = parsed.setPairsA[setNumber - 1];
+    const completedSetsCount = parsed.setsA + parsed.setsB;
+    if (pastPair && completedSetsCount >= setNumber) {
+      const [gA, gB] = pastPair;
+      if ((gA >= 6 && gA - gB >= 2) || gA === 7) {
+        return { fairProbA: 98.5, isDecidingEquivalent: false, note: `Set ${setNumber} won ${gA}-${gB}` };
+      }
+      if ((gB >= 6 && gB - gA >= 2) || gB === 7) {
+        return { fairProbA: 1.5, isDecidingEquivalent: false, note: `Set ${setNumber} lost ${gA}-${gB}` };
+      }
+    }
+    // Deciding Set 3 at 1-1 sets has identical outcome to Match Winner!
+    if (setNumber === 3 && parsed.setsA === 1 && parsed.setsB === 1) {
+      const curPair = parsed.setPairsA[2] ?? [0, 0];
+      const set3Live = computeLiveSetWinProbDP({
+        gamesA: curPair[0],
+        gamesB: curPair[1],
+        pointsA: parsed.pointsA,
+        pointsB: parsed.pointsB,
+        server: parsed.serverA,
+        baseSetProbA: baseSetP,
+      });
+      const blended = Math.max(2, Math.min(98, Math.round((0.5 * parentMatchProbA + 0.5 * (set3Live * 100)) * 10) / 10));
+      return {
+        fairProbA: blended,
+        isDecidingEquivalent: true,
+        note: `Deciding Set 1:1 Parity (${scoreMatch.score})`,
+      };
+    }
+    // Active current set in progress (setNumber === completedSetsCount + 1)
+    if (setNumber === completedSetsCount + 1) {
+      const curPair = parsed.setPairsA[setNumber - 1] ?? [0, 0];
+      const pSetCur = computeLiveSetWinProbDP({
+        gamesA: curPair[0],
+        gamesB: curPair[1],
+        pointsA: parsed.pointsA,
+        pointsB: parsed.pointsB,
+        server: parsed.serverA,
+        baseSetProbA: baseSetP,
+      });
+      return {
+        fairProbA: Math.max(2, Math.min(98, Math.round(pSetCur * 1000) / 10)),
+        isDecidingEquivalent: false,
+        note: `Bo3 Set Parity (Set ${setNumber} live ${curPair[0]}-${curPair[1]})`,
+      };
+    }
+  }
+
+  // Pre-start set parity from parent match probability
+  return {
+    fairProbA: Math.max(2, Math.min(98, Math.round(baseSetP * 1000) / 10)),
+    isDecidingEquivalent: false,
+    note: `Bo3 Set Parity (Set ${setNumber} vs ${Math.round(anchorMatchP * 100)}% match)`,
+  };
 }
 
 function computeSuggestedOddsTarget(params: {
@@ -6683,10 +7310,16 @@ function detectPercentageSurge(params: {
 
   let leadingSetScore = false;
   if (scoreMatch?.state === 'in') {
-    const p1IsTarget = namesMatch(scoreMatch.player1, name);
-    const setsTarget = p1IsTarget ? scoreMatch.setsWon1 : scoreMatch.setsWon2;
-    const setsOpp = p1IsTarget ? scoreMatch.setsWon2 : scoreMatch.setsWon1;
-    if (setsTarget > setsOpp && currentK < 88) {
+    const parsed = parseScoreMatchGamesAndState(scoreMatch, name);
+    const curPair =
+      parsed.setPairsA.length > 0 ? parsed.setPairsA[parsed.setPairsA.length - 1] : [0, 0];
+    const curGamesLead = curPair[0] - curPair[1];
+    if (
+      (parsed.setsA > parsed.setsB ||
+        (parsed.setsA >= parsed.setsB && curGamesLead >= 2) ||
+        (parsed.setsA >= parsed.setsB && curGamesLead >= 1 && parsed.serverA === 'a')) &&
+      currentK < 90
+    ) {
       leadingSetScore = true;
     }
   }
@@ -6695,23 +7328,27 @@ function detectPercentageSurge(params: {
   if (ask !== null && ask > fair - 1 && !momentumAccel && !leadingSetScore) return null;
 
   const reasons: string[] = [];
-  if (gap >= 8) reasons.push(`+${gap}¢ fair-value discount (${fair}% fair vs ${currentK}¢)`);
+  if (gap >= 7) reasons.push(`+${gap}¢ fair-value discount (${fair}% fair vs ${currentK}¢)`);
   if (momentumAccel) reasons.push(`+${Math.max(priceDelta, candle1hJump)}¢ live price velocity`);
   if (heavyBuyBook) reasons.push(`${stats?.book_imbalance_pct}% Yes orderbook bid depth`);
   if (heavyTakerBuy) reasons.push(`${stats?.taker_yes_pct}% aggressive taker Yes flow`);
-  if (leadingSetScore && scoreMatch) reasons.push(`Leading live set score (${scoreMatch.score})`);
+  if (leadingSetScore && scoreMatch) reasons.push(`Leading live score (${scoreMatch.score})`);
 
   if (
     reasons.length === 0 ||
-    (gap < 7 && !momentumAccel && !leadingSetScore && !(heavyBuyBook && heavyTakerBuy))
+    (gap < 7 && !momentumAccel && !(leadingSetScore && gap >= 2) && !(heavyBuyBook && heavyTakerBuy))
   ) {
     return null;
   }
 
   let urgency: 'Imminent' | 'Accelerating' | 'Watch' = 'Watch';
-  if ((gap >= 10 && (momentumAccel || heavyBuyBook || heavyTakerBuy || leadingSetScore)) || (momentumAccel && heavyTakerBuy)) {
+  if (
+    (gap >= 8 && (momentumAccel || heavyBuyBook || heavyTakerBuy || leadingSetScore)) ||
+    (momentumAccel && heavyTakerBuy) ||
+    (leadingSetScore && gap >= 5)
+  ) {
     urgency = 'Imminent';
-  } else if (gap >= 8 || momentumAccel || leadingSetScore) {
+  } else if (gap >= 7 || momentumAccel || leadingSetScore) {
     urgency = 'Accelerating';
   }
 
@@ -8003,8 +8640,19 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
   }
 
   // 3. Attach dynamic in-play predictions, suggested bets/exits & surge alerts for 2-player matches
+  const matchEventsByKey = new Map<
+    string,
+    {
+      ev: ReturnType<typeof normalizeEvent>;
+      baselineProbA: number;
+      scoreMatch: EspnRecentMatch | null;
+    }
+  >();
+
   for (const ev of openEvents) {
     if (!isTwoPlayerMatchEvent(ev)) continue;
+    // Handle SETWINNER events in pass 3b after all parent MATCH predictions exist.
+    if (/SETWINNER/i.test(ev.series_ticker)) continue;
 
     const tourStat = tourStatMap.get(ev.tour_group);
     const tourUpsetRate = tourStat?.upset_rate ?? analytics?.overview.upset_rate ?? null;
@@ -8077,8 +8725,6 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         volume24h: ev.total_volume_24h,
       });
 
-      // ESPN per-match live stats are an explicit model input: aces, double
-      // faults and break points move the fair probability inside a ±4pt cap.
       const espnLiveStats = await getEspnMatchStats(pAName, pBName, ev.tour_group);
       const probA = Math.max(
         1,
@@ -8106,11 +8752,6 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
 
       existing.player_a_stats = snapA;
       existing.player_b_stats = snapB;
-
-      // The first prediction is the scored row, so a later scan does not
-      // refresh its probability, winner, edge or features. The live prior is
-      // already recorded in the board's auto_prediction, which has no effect
-      // on the yardstick.
 
       const suggestedOdds = computeSuggestedOddsTarget({
         pAName,
@@ -8143,6 +8784,7 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         scoreMatch,
       });
 
+      const parsedLivePts = scoreMatch ? parseScoreMatchGamesAndState(scoreMatch, pAName) : null;
       ev.auto_prediction = {
         event_ticker: ev.event_ticker,
         predicted_winner: predictedWinner,
@@ -8165,11 +8807,27 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         updated_at: new Date().toISOString(),
         in_play_progression: progression,
         live_score: scoreMatch?.score || null,
+        live_points:
+          parsedLivePts?.pointsA !== null &&
+          parsedLivePts?.pointsA !== undefined &&
+          parsedLivePts?.pointsB !== null &&
+          parsedLivePts?.pointsB !== undefined
+            ? `${parsedLivePts.pointsA}-${parsedLivePts.pointsB}`
+            : null,
+        live_server: parsedLivePts?.serverA ?? null,
         match_state: scoreMatch?.state || null,
         espn_live_stats: espnLiveStats,
         suggested_odds: suggestedOdds,
         surge_alert: surgeAlert,
       };
+      const matchKey = ev.event_ticker.split('-').slice(1).join('-').toUpperCase();
+      if (matchKey) {
+        matchEventsByKey.set(matchKey, {
+          ev,
+          baselineProbA: existing.kalshi_prob_a,
+          scoreMatch,
+        });
+      }
       if (existing.status === 'pending') {
         existing.updated_at = new Date().toISOString();
         recordEventConfidenceObservation(ev.event_ticker, pAName, probA, liveKA);
@@ -8332,6 +8990,7 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
 
     const nowIso = new Date().toISOString();
     const firstPredictionFlag = firstPredictionScoredFlag(scoreMatch?.state ?? null);
+    const parsedLivePts = scoreMatch ? parseScoreMatchGamesAndState(scoreMatch, pAName) : null;
     ev.auto_prediction = {
       event_ticker: ev.event_ticker,
       predicted_winner: predictedWinner,
@@ -8354,11 +9013,28 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
       updated_at: nowIso,
       in_play_progression: progression,
       live_score: scoreMatch?.score || null,
+      live_points:
+        parsedLivePts?.pointsA !== null &&
+        parsedLivePts?.pointsA !== undefined &&
+        parsedLivePts?.pointsB !== null &&
+        parsedLivePts?.pointsB !== undefined
+          ? `${parsedLivePts.pointsA}-${parsedLivePts.pointsB}`
+          : null,
+      live_server: parsedLivePts?.serverA ?? null,
       match_state: scoreMatch?.state || null,
       espn_live_stats: espnLiveStats,
       suggested_odds: suggestedOdds,
       surge_alert: surgeAlert,
     };
+
+    const matchKey = ev.event_ticker.split('-').slice(1).join('-').toUpperCase();
+    if (matchKey) {
+      matchEventsByKey.set(matchKey, {
+        ev,
+        baselineProbA: pAImplied,
+        scoreMatch,
+      });
+    }
 
     recordEventConfidenceObservation(ev.event_ticker, pAName, predProbA, pAImplied);
 
@@ -8395,8 +9071,6 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         source: 'live_auto',
       };
       if (existing && needsReanchor) {
-        // The patch adds the result and stats but cannot move a scored
-        // prediction; the shared rule refuses those fields.
         applyScoredPredictionPatch(
           existing as unknown as Record<string, unknown> & { scored?: boolean },
           rec as unknown as Record<string, unknown>
@@ -8407,6 +9081,113 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
       }
       saveLedger();
     }
+  }
+
+  // 3b. Derive structural Bo3 parity predictions for SETWINNER events linked to parent MATCH events.
+  // Never writes SETWINNER rows into ledger.records (keeps match ledger clean).
+  for (const ev of openEvents) {
+    if (!isTwoPlayerMatchEvent(ev) || !/SETWINNER/i.test(ev.series_ticker)) continue;
+    const parsedSw = parseSetWinnerEventTicker(ev.event_ticker);
+    if (!parsedSw) continue;
+    const parent = matchEventsByKey.get(parsedSw.baseMatchKey);
+    const parentAp = parent?.ev.auto_prediction;
+    if (!parent || !parentAp) continue;
+
+    const [mA, mB] =
+      ev.markets[0].ticker.localeCompare(ev.markets[1].ticker) <= 0
+        ? [ev.markets[0], ev.markets[1]]
+        : [ev.markets[1], ev.markets[0]];
+    const pAName = cleanPlayerName(mA.yes_sub_title || mA.title);
+    const pBName = cleanPlayerName(mB.yes_sub_title || mB.title);
+    const pAImplied = computeImpliedProbFromMarket(mA, mB);
+    const pBImplied = computeImpliedProbFromMarket(mB, mA);
+
+    const parentAIsSetA = namesMatch(parentAp.player_a_name, pAName);
+    const parentProbForA = parentAIsSetA ? parentAp.player_a_prob : parentAp.player_b_prob;
+    const parentKalshiForA = parentAIsSetA ? parentAp.player_a_kalshi : parentAp.player_b_kalshi;
+    const parentBaselineForA = parentAIsSetA
+      ? parent.baselineProbA
+      : 100 - parent.baselineProbA;
+
+    const parity = deriveSetWinnerFairProb({
+      setNumber: parsedSw.setNumber,
+      parentMatchProbA: parentProbForA,
+      parentBaselineMatchProbA: parentBaselineForA,
+      parentKalshiProbA: parentKalshiForA,
+      scoreMatch: parent.scoreMatch,
+      pAName,
+    });
+
+    const predProbA = parity.fairProbA;
+    const predProbB = Math.round((100 - predProbA) * 10) / 10;
+    const edgeA = Math.round((predProbA - pAImplied) * 10) / 10;
+    const edgeB = Math.round((predProbB - pBImplied) * 10) / 10;
+    const parsedLivePts = parent.scoreMatch
+      ? parseScoreMatchGamesAndState(parent.scoreMatch, pAName)
+      : null;
+
+    ev.auto_prediction = {
+      event_ticker: ev.event_ticker,
+      predicted_winner: predProbA >= 50 ? pAName : pBName,
+      predicted_ticker: predProbA >= 50 ? mA.ticker : mB.ticker,
+      player_a_name: pAName,
+      player_a_prob: predProbA,
+      player_a_kalshi: pAImplied,
+      player_a_stats: parentAIsSetA ? parentAp.player_a_stats : parentAp.player_b_stats,
+      player_b_name: pBName,
+      player_b_prob: predProbB,
+      player_b_kalshi: pBImplied,
+      player_b_stats: parentAIsSetA ? parentAp.player_b_stats : parentAp.player_a_stats,
+      h2h_a_wins: parentAIsSetA ? parentAp.h2h_a_wins : parentAp.h2h_b_wins,
+      h2h_b_wins: parentAIsSetA ? parentAp.h2h_b_wins : parentAp.h2h_a_wins,
+      best_edge_player: edgeA >= edgeB ? pAName : pBName,
+      best_edge_cents: Math.max(edgeA, edgeB),
+      variance_tier: parentAp.variance_tier,
+      top_angle: parity.note,
+      locked: parentAp.locked,
+      updated_at: new Date().toISOString(),
+      in_play_progression: parentAp.in_play_progression,
+      live_score: parentAp.live_score ?? null,
+      live_points:
+        parsedLivePts?.pointsA !== null &&
+        parsedLivePts?.pointsA !== undefined &&
+        parsedLivePts?.pointsB !== null &&
+        parsedLivePts?.pointsB !== undefined
+          ? `${parsedLivePts.pointsA}-${parsedLivePts.pointsB}`
+          : null,
+      live_server: parsedLivePts?.serverA ?? null,
+      match_state: parentAp.match_state ?? null,
+      espn_live_stats: parentAp.espn_live_stats ?? null,
+      suggested_odds: computeSuggestedOddsTarget({
+        pAName,
+        pBName,
+        pATicker: mA.ticker,
+        pBTicker: mB.ticker,
+        fairProbA: predProbA,
+        marketAskA: mA.yes_ask,
+        marketBidA: mA.yes_bid,
+        kalshiA: pAImplied,
+        marketAskB: mB.yes_ask,
+        marketBidB: mB.yes_bid,
+        kalshiB: pBImplied,
+      }),
+      surge_alert: detectPercentageSurge({
+        pAName,
+        pBName,
+        pATicker: mA.ticker,
+        pBTicker: mB.ticker,
+        fairProbA: predProbA,
+        kalshiA: pAImplied,
+        kalshiB: pBImplied,
+        deltaA: mA.price_delta,
+        deltaB: mB.price_delta,
+        askA: mA.yes_ask,
+        bidA: mA.yes_bid,
+        askB: mB.yes_ask,
+        bidB: mB.yes_bid,
+        scoreMatch: parent.scoreMatch,
+      }),
+    };
   }
 
   if (ledger.records.length > 1200) {
@@ -9747,6 +10528,71 @@ async function startServer() {
         itf_espn_matched: 0,
         sample: [] as Array<Record<string, unknown>>,
       };
+      const lockedArbOpps: Array<Record<string, unknown>> = [];
+      const scanScoreboardMatches =
+        getCached<EspnRecentMatch[]>('espn_scoreboard_matches') ?? [];
+      const scanOpenMatchByKey = new Map<string, ReturnType<typeof normalizeEvent>>();
+      for (const ev of events) {
+        if (ev.tour_group === 'Grand Slam & Futures') continue;
+        if (ev.markets.length !== 2 || /DOUBLES|SETWINNER/i.test(ev.series_ticker)) continue;
+        const matchKey = ev.event_ticker.split('-').slice(1).join('-').toUpperCase();
+        if (matchKey) scanOpenMatchByKey.set(matchKey, ev);
+      }
+      for (const ev of events) {
+        if (ev.tour_group === 'Grand Slam & Futures' || ev.markets.length !== 2) continue;
+        if (/DOUBLES/i.test(ev.series_ticker)) continue;
+        const apEv = ev.auto_prediction;
+        const feedStateEv = apEv ? paperFastFeedStateForEvent(apEv, feedSnapshot?.matches ?? []) : null;
+        if (apEv?.match_state === 'post' || feedStateEv === 'post') continue;
+        const [m0, m1] = ev.markets;
+        if (
+          m0.yes_ask !== null &&
+          m1.yes_ask !== null &&
+          m0.yes_ask > 0 &&
+          m1.yes_ask > 0 &&
+          m0.yes_ask_size >= 2 &&
+          m1.yes_ask_size >= 2
+        ) {
+          const pairCost1 =
+            m0.yes_ask +
+            m1.yes_ask +
+            calcKalshiTakerFeeCents(1, m0.yes_ask) +
+            calcKalshiTakerFeeCents(1, m1.yes_ask);
+          if (100 - pairCost1 >= 1) {
+            lockedArbOpps.push({
+              arb_kind: 'dutch_locked',
+              event_ticker: ev.event_ticker,
+              ask_sum_cents: m0.yes_ask + m1.yes_ask,
+              pair_cost_cents: pairCost1,
+              locked_profit_cents: 100 - pairCost1,
+            });
+          }
+        }
+        if (/SETWINNER/i.test(ev.series_ticker) && apEv && /^Deciding Set 1:1 Parity/i.test(apEv.top_angle || '')) {
+          const parsedSw = parseSetWinnerEventTicker(ev.event_ticker);
+          const parentEv = parsedSw?.setNumber === 3 ? scanOpenMatchByKey.get(parsedSw.baseMatchKey) : null;
+          if (parentEv && parentEv.markets.length === 2 && parentEv.auto_prediction?.match_state === 'in') {
+            const [pm0, pm1] = parentEv.markets;
+            const pm0Name = cleanPlayerName(pm0.yes_sub_title || pm0.title);
+            const sw0 = ev.markets.find((x) => namesMatch(cleanPlayerName(x.yes_sub_title || x.title), pm0Name));
+            const sw1 = ev.markets.find((x) => x !== sw0);
+            for (const [mA, mB] of [[pm0, sw1], [sw0, pm1]] as Array<[typeof pm0 | undefined, typeof pm0 | undefined]>) {
+              if (!mA || !mB || mA.yes_ask === null || mB.yes_ask === null || mA.yes_ask <= 0 || mB.yes_ask <= 0) continue;
+              const pairCost1 = mA.yes_ask + mB.yes_ask + calcKalshiTakerFeeCents(1, mA.yes_ask) + calcKalshiTakerFeeCents(1, mB.yes_ask);
+              if (100 - pairCost1 >= 1) {
+                lockedArbOpps.push({
+                  arb_kind: 'cross_market_locked',
+                  event_ticker: ev.event_ticker,
+                  parent_event_ticker: parentEv.event_ticker,
+                  pair_cost_cents: pairCost1,
+                  locked_profit_cents: 100 - pairCost1,
+                });
+              }
+            }
+          }
+        }
+      }
+
       const accounting = {
         fetched_events: events.length,
         fetched_markets: 0,
@@ -9772,8 +10618,10 @@ async function startServer() {
           thresholds: {
             spread_cap_cents: PAPER_RULES.max_spread_cents,
             spread_cap_anytime_cents: PAPER_RULES.momentum_max_spread_cents,
-            volume_floor: 500,
-            volume_floor_live: 200,
+            volume_floor: 250,
+            volume_floor_live: 150,
+            volume_floor_live_tight: 100,
+            volume_floor_structural_arb: 50,
             min_ask_size: 3,
             min_bid_size: 2,
           },
@@ -9846,9 +10694,30 @@ async function startServer() {
             });
           }
         }
+        const feedState = paperFastFeedStateForEvent(ap, feedSnapshot?.matches ?? []);
+        const isPostMatch = ap.match_state === 'post' || feedState === 'post';
+        const isSetParity = paperHasSetWinnerParity(ap.top_angle);
+        const liveScoreMatch =
+          scanScoreboardMatches.find(
+            (sm) =>
+              sm.state === 'in' &&
+              ((namesMatch(sm.player1, ap.player_a_name) && namesMatch(sm.player2, ap.player_b_name)) ||
+                (namesMatch(sm.player1, ap.player_b_name) && namesMatch(sm.player2, ap.player_a_name)))
+          ) || null;
+        const parsedSwEv = /SETWINNER/i.test(ev.series_ticker)
+          ? parseSetWinnerEventTicker(ev.event_ticker)
+          : null;
+        const parentSwEv = parsedSwEv ? scanOpenMatchByKey.get(parsedSwEv.baseMatchKey) : null;
+        const parentSwVol = parentSwEv
+          ? Math.max(
+              parentSwEv.total_volume_24h,
+              parentSwEv.markets.reduce((sum, m) => sum + m.volume, 0)
+            )
+          : 0;
         const eventVolume = Math.max(
           ev.total_volume_24h,
-          ev.markets.reduce((sum, m) => sum + m.volume, 0)
+          ev.markets.reduce((sum, m) => sum + m.volume, 0),
+          isSetParity ? parentSwVol : 0
         );
 
         for (let i = 0; i < 2; i++) {
@@ -9931,6 +10800,7 @@ async function startServer() {
             isLiveMatch,
             tourGroup: ev.tour_group,
             seriesTicker: ev.series_ticker,
+            topAngle: ap.top_angle ?? null,
           });
           for (const reason of laneReasons) {
             laneReasonCounts[reason] = (laneReasonCounts[reason] ?? 0) + 1;
@@ -9983,7 +10853,7 @@ async function startServer() {
             spreadCents: spread,
             askDepth: m.yes_ask_size ?? 0,
             isLiveMatch,
-            matchState: ap.match_state ?? null,
+            matchState: ap.match_state ?? feedState ?? null,
             tourGroup: ev.tour_group,
           });
           const isFavoriteEntry = favoriteIssues.length === 0;
@@ -10024,8 +10894,10 @@ async function startServer() {
             bidSize: m.yes_bid_size ?? 0,
             isLiveMatch,
             anytimeLane: anytimeProfit,
+            isStructuralArb: isSetParity,
           });
           const blockers: string[] = [];
+          if (isPostMatch) blockers.push('match-already-finished');
           if (openEventTickers.has(ev.event_ticker)) blockers.push('event-already-open');
           if (openPositions.length >= PAPER_RULES.max_open_positions) blockers.push('position-cap');
           if (deployRoom <= plannedEntryPrice) blockers.push('cash-reserve');
@@ -10044,8 +10916,26 @@ async function startServer() {
           if (paperMarketAlreadyWon(m.ticker)) {
             blockers.push('market-already-won');
           }
+          let hasFastFeedScoreLead = false;
+          if (liveScoreMatch) {
+            const parsedLive = parseScoreMatchGamesAndState(liveScoreMatch, playerName);
+            const curPair =
+              parsedLive.setPairsA.length > 0
+                ? parsedLive.setPairsA[parsedLive.setPairsA.length - 1]
+                : [0, 0];
+            const curGamesLead = curPair[0] - curPair[1];
+            hasFastFeedScoreLead =
+              parsedLive.setsA > parsedLive.setsB ||
+              (parsedLive.setsA >= parsedLive.setsB && curGamesLead >= 2) ||
+              (parsedLive.setsA >= parsedLive.setsB &&
+                curGamesLead >= 1 &&
+                parsedLive.serverA === 'a');
+          }
+          const isStructuralOrLiveArb = isSetParity || hasFastFeedScoreLead;
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
-          const arbEligibleRow = paperArbIsEligible(arbDiscrepancy);
+          const arbEligibleRow =
+            !isPostMatch &&
+            (isStructuralOrLiveArb ? arbDiscrepancy >= 5 : paperArbIsEligible(arbDiscrepancy));
           let arbFailedAtRow: string | null = null;
           if (arbEligibleRow) {
             arbFunnel.eligible += 1;
@@ -10056,6 +10946,7 @@ async function startServer() {
               tourGroup: ev.tour_group,
               topAngle: ap.top_angle ?? null,
               seriesTicker: ev.series_ticker,
+              isStructuralOrLiveArb,
               askSize: m.yes_ask_size ?? 0,
               spreadCents: spread,
               botEnabled: paperPortfolio.bot_enabled,
@@ -10103,6 +10994,7 @@ async function startServer() {
                 volume: Math.round(eventVolume),
                 ask_size: m.yes_ask_size ?? 0,
                 bid_size: m.yes_bid_size ?? 0,
+                structural_or_live: isStructuralOrLiveArb,
                 gates_cleared: cleared,
                 failed_at: failedAt,
               };
@@ -10259,7 +11151,7 @@ async function startServer() {
               }
             }
             if (freshMarketRows.length < FRESH_DETAIL_CAP) {
-              const tourEdgeFloor = ev.tour_group === 'ITF' ? 5 : 7.5;
+              const tourEdgeFloor = ev.tour_group === 'ITF' ? 5 : PAPER_ARB_MIN_EDGE_CENTS;
               freshMarketRows.push({
                 event_ticker: ev.event_ticker,
                 market_ticker: m.ticker,
@@ -10305,13 +11197,14 @@ async function startServer() {
                   arb: arbEligibleRow
                     ? {
                         entry_price: ask,
-                        band: [20, 85],
+                        band: PAPER_RULES.arb_price_range_cents,
                         spread_cap: PAPER_RULES.arb_max_spread_cents,
                         spread_margin: PAPER_RULES.arb_max_spread_cents - spread,
-                        min_edge: 7.5,
-                        edge_margin: round1(askEdge - 7.5),
+                        min_edge: PAPER_ARB_MIN_EDGE_CENTS,
+                        edge_margin: round1(askEdge - PAPER_ARB_MIN_EDGE_CENTS),
                         min_ask_size: 3,
                         ask_size_margin: (m.yes_ask_size ?? 0) - 3,
+                        structural_or_live: isStructuralOrLiveArb,
                         failed_at: arbFailedAtRow,
                       }
                     : null,
@@ -10518,6 +11411,8 @@ async function startServer() {
             eligible: arbFunnel.eligible,
             rule_passing: arbFunnel.filter_ok,
             accepted: arbFunnel.accepted,
+            locked_pairs_detected: lockedArbOpps.length,
+            locked_pairs: lockedArbOpps.slice(0, 20),
             funnel: arbFunnel,
             blockers: arbBlockerCounts,
             closest: arbClosest,
@@ -10695,8 +11590,8 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
-    // The confidence gate: a plain value pick below the 68% floor abstains,
-    // one at 70% passes, and the arb lane keeps its own rule.
+    // The confidence gate: plain directional value picks abstain below 60%
+    // confidence and pass at >=60%; arb keeps its own edge/fair rules.
     const confidenceLow = paperEntryFilterIssues({
       entryPriceCents: 45,
       fairProb: 57,
@@ -10708,12 +11603,23 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
-    const confidenceMid = paperEntryFilterIssues({
-      entryPriceCents: 50,
-      fairProb: 66,
+    const confidenceBoundaryBelow = paperEntryFilterIssues({
+      entryPriceCents: 45,
+      fairProb: 59,
       edgeCents: 6,
       isBigEdge: false,
-      isMarginal: false,
+      isMarginal: true,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
+    const confidenceBoundaryPass = paperEntryFilterIssues({
+      entryPriceCents: 50,
+      fairProb: 62,
+      edgeCents: 6,
+      isBigEdge: true,
+      isMarginal: true,
       isSurgeOverride: false,
       isAnytimeProfit: false,
       tourGroup: 'ITF',
@@ -10896,6 +11802,22 @@ async function startServer() {
         must_include: ['setwinner-no-model-row'],
       },
       {
+        name: 'value-setwinner-parity-accepted',
+        reasons: paperEntryFilterIssues({
+          entryPriceCents: 62,
+          fairProb: 70,
+          edgeCents: 8,
+          isBigEdge: true,
+          isMarginal: true,
+          isSurgeOverride: false,
+          isAnytimeProfit: false,
+          tourGroup: 'Challenger',
+          topAngle: 'Deciding Set 1:1 Parity (4-6 6-3)',
+          seriesTicker: 'KXATPCHALLENGERSETWINNER-26DEC12CAZGAD-3',
+        }),
+        expect: 'accept',
+      },
+      {
         name: 'arb-doubles-no-model-row',
         ...arbGates({ seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST' }),
         expect: 'reject',
@@ -10903,13 +11825,13 @@ async function startServer() {
         must_fail_at: ['filter'],
       },
       {
-        name: 'anytime-surge-63-accepted',
-        reasons: lane({ bid: 63, fairProb: 71, askEdgeCents: 8 }),
+        name: 'anytime-surge-66-accepted',
+        reasons: lane({ bid: 66, fairProb: 74, askEdgeCents: 8 }),
         expect: 'accept',
       },
       {
-        name: 'anytime-surge-66-rejected',
-        reasons: lane({ bid: 66, fairProb: 74, askEdgeCents: 8 }),
+        name: 'anytime-surge-83-rejected',
+        reasons: lane({ bid: 83, fairProb: 91, askEdgeCents: 8 }),
         expect: 'reject',
         must_include: ['price-outside-bands'],
       },
@@ -10965,7 +11887,7 @@ async function startServer() {
       },
       {
         name: 'anytime-thin-ask-depth',
-        reasons: lane({ askDepth: 10 }),
+        reasons: lane({ askDepth: 2 }),
         expect: 'reject',
         must_include: [`ask-depth-below-${PAPER_RULES.anytime_min_ask_depth}`],
       },
@@ -11172,13 +12094,22 @@ async function startServer() {
       },
       { name: 'arb-gates-all-pass', ...arbGates(), expect: 'accept' },
       {
-        // The same fill on a non-ITF tour is rejected: the book has no
-        // non-ITF arb winner.
+        // Pre-match directional Challenger arb is still blocked; structural/live arbs & ATP consensus pass.
         name: 'arb-non-itf-blocked',
         ...arbGates({ tourGroup: 'Challenger' }),
         expect: 'reject',
         must_include: ['arb-filter:arb-non-itf-only'],
         must_fail_at: ['filter'],
+      },
+      {
+        name: 'arb-atp-consensus-accepted',
+        ...arbGates({ tourGroup: 'ATP' }),
+        expect: 'accept',
+      },
+      {
+        name: 'arb-challenger-live-structural-accepted',
+        ...arbGates({ tourGroup: 'Challenger', isStructuralOrLiveArb: true }),
+        expect: 'accept',
       },
       {
         name: 'arb-favorite-inside-band',
@@ -11306,10 +12237,15 @@ async function startServer() {
         must_include: [`confidence-57-below-${paperMinPickConfidencePct()}`],
       },
       {
-        name: 'value-confidence-66-abstains',
-        reasons: confidenceMid,
+        name: 'value-confidence-59-abstains',
+        reasons: confidenceBoundaryBelow,
         expect: 'reject',
-        must_include: [`confidence-66-below-${paperMinPickConfidencePct()}`],
+        must_include: [`confidence-59-below-${paperMinPickConfidencePct()}`],
+      },
+      {
+        name: 'value-confidence-62-passes',
+        reasons: confidenceBoundaryPass,
+        expect: 'accept',
       },
       {
         name: 'value-confidence-70-passes',
@@ -11402,9 +12338,8 @@ async function startServer() {
         expect: 'accept',
       },
       {
-        // The three placement filters must be counted with the live thresholds:
-        // 4c spread (6c on the any-time lane), 300 volume (200 live), and a
-        // 3-contract ask with a 2-contract bid. A market can hit all three.
+        // Placement filters: 4c spread (6c anytime), 250 pre-match volume
+        // (150 live / 100 live tight <=2c spread / 50 structural arb), 3 ask / 2 bid depth.
         name: 'execution-filters-counted',
         reasons: (() => {
           const all = paperExecutionFilterHits({
@@ -11417,19 +12352,36 @@ async function startServer() {
           });
           const none = paperExecutionFilterHits({
             spread: 2,
-            volume: 400,
+            volume: 300,
             askSize: 5,
             bidSize: 5,
             isLiveMatch: false,
             anytimeLane: false,
           });
-          const liveFloor = paperExecutionFilterHits({
+          const liveTightFloor = paperExecutionFilterHits({
             spread: 2,
-            volume: 250,
+            volume: 110,
             askSize: 5,
             bidSize: 5,
             isLiveMatch: true,
             anytimeLane: false,
+          });
+          const liveWideFloor = paperExecutionFilterHits({
+            spread: 3,
+            volume: 120,
+            askSize: 5,
+            bidSize: 5,
+            isLiveMatch: true,
+            anytimeLane: false,
+          });
+          const structuralArbFloor = paperExecutionFilterHits({
+            spread: 2,
+            volume: 60,
+            askSize: 5,
+            bidSize: 5,
+            isLiveMatch: true,
+            anytimeLane: false,
+            isStructuralArb: true,
           });
           const anytimeCap = paperExecutionFilterHits({
             spread: 5,
@@ -11444,10 +12396,12 @@ async function startServer() {
             bad.push('all-three-not-flagged');
           }
           if (none.volume || none.spread || none.thin_book) bad.push('clear-market-flagged');
-          if (liveFloor.volume) bad.push('live-200-floor-wrong');
+          if (liveTightFloor.volume) bad.push('live-100-tight-floor-wrong');
+          if (!liveWideFloor.volume) bad.push('live-150-floor-wrong');
+          if (structuralArbFloor.volume) bad.push('structural-arb-50-floor-wrong');
           if (anytimeCap.spread) bad.push('anytime-6c-cap-wrong');
           if (all.spread_cap !== PAPER_RULES.max_spread_cents) bad.push('spread-cap-drift');
-          if (all.volume_floor !== 300) bad.push('volume-floor-drift');
+          if (all.volume_floor !== 250) bad.push('volume-floor-drift');
           return bad;
         })(),
         expect: 'accept',
@@ -11641,6 +12595,130 @@ async function startServer() {
           ].every((ticker) => !isMoneylineSeriesTicker(ticker))
             ? []
             : ['series-discovery-filter-wrong'],
+        expect: 'accept',
+      },
+      {
+        name: 'fast-feed-games-points-server-parsed',
+        reasons: (() => {
+          const text = [
+            'ZA÷ATP - SINGLES: Test Open',
+            'AA÷live1¬AD÷1796976000¬AB÷2¬AG÷1¬AH÷0¬BA÷6¬BB÷4¬BC÷3¬BD÷2¬WA÷30¬WB÷15¬WC÷1¬AE÷Alcaraz C.¬AF÷Sinner J.',
+          ].join('~');
+          const parsed = parseFlashscoreFeed(text);
+          const m = parsed[0];
+          const bad: string[] = [];
+          if (!m || m.state !== 'in') bad.push('live-parse-failed');
+          if (!m?.games || m.games.length !== 2 || m.games[0][0] !== 6 || m.games[1][0] !== 3 || m.games[1][1] !== 2) {
+            bad.push('games-array-wrong');
+          }
+          if (m?.points_a !== '30' || m?.points_b !== '15' || m?.server !== 'a') {
+            bad.push('points-or-server-wrong');
+          }
+          if (m?.score !== '6-4 3-2') bad.push('game-score-string-wrong');
+          return bad;
+        })(),
+        expect: 'accept',
+      },
+      {
+        name: 'live-markov-dp-set-lead-and-1-1-parity',
+        reasons: (() => {
+          const bad: string[] = [];
+          const p40 = computeLiveSetWinProbDP({
+            gamesA: 4,
+            gamesB: 0,
+            pointsA: '30',
+            pointsB: '0',
+            server: 'a',
+            baseSetProbA: 0.5,
+          });
+          if (!(p40 > 0.9)) bad.push(`dp-4-0-too-low-${p40.toFixed(3)}`);
+          const sw = deriveSetWinnerFairProb({
+            setNumber: 3,
+            parentMatchProbA: 64,
+            parentKalshiProbA: 55,
+            pAName: 'Alice Example',
+            scoreMatch: {
+              tournament: 'ATP',
+              player1: 'Alice Example',
+              player2: 'Bob Example',
+              status: 'in',
+              state: 'in',
+              setsWon1: 1,
+              setsWon2: 1,
+              setsPlayed: [
+                [4, 6],
+                [6, 3],
+                [2, 0],
+              ],
+              points1: '30',
+              points2: '15',
+              server: '1',
+              score: '4-6 6-3 2-0',
+              winnerName: null,
+            },
+          });
+          if (!sw.isDecidingEquivalent) bad.push('1-1-deciding-parity-false');
+          if (!/^Deciding Set 1:1 Parity/i.test(sw.note)) bad.push('1-1-parity-note-wrong');
+          if (!(sw.fairProbA > 65)) bad.push(`1-1-parity-prob-too-low-${sw.fairProbA}`);
+          return bad;
+        })(),
+        expect: 'accept',
+      },
+      {
+        name: 'live-maker-calm-book-allowed',
+        reasons: (() => {
+          const bad: string[] = [];
+          if (!paperCanUseMakerAtBid({ isLiveMatch: true, bidCents: 62, askCents: 64, bidSize: 4 })) {
+            bad.push('live-2c-spread-should-allow-maker');
+          }
+          if (paperCanUseMakerAtBid({ isLiveMatch: true, bidCents: 62, askCents: 63, bidSize: 4 })) {
+            bad.push('live-1c-spread-should-take-ask');
+          }
+          if (paperCanUseMakerAtBid({ isLiveMatch: true, bidCents: 62, askCents: 64, bidSize: 2 })) {
+            bad.push('live-thin-bid-should-not-maker');
+          }
+          return bad;
+        })(),
+        expect: 'accept',
+      },
+      {
+        name: 'fast-feed-veto-off-by-default',
+        reasons: paperFastFeedVetoEnabled() ? ['veto-enabled-by-default'] : [],
+        expect: 'accept',
+      },
+      {
+        name: 'high-conviction-vs-active-tp-sl',
+        reasons: (() => {
+          const bad: string[] = [];
+          if (
+            paperPositionHoldsToSettlement(
+              holdProbe({ entry_lane: 'value', exit_style: 'settlement', model_fair_prob: 66 })
+            )
+          ) {
+            bad.push('66pct-should-use-tp-sl-not-blind-hold');
+          }
+          if (
+            !paperPositionHoldsToSettlement(
+              holdProbe({ entry_lane: 'value', exit_style: 'settlement', model_fair_prob: 78 })
+            )
+          ) {
+            bad.push('78pct-should-hold-to-settlement');
+          }
+          if (
+            !paperPositionHoldsToSettlement(
+              holdProbe({
+                entry_lane: 'arb',
+                exit_style: 'settlement',
+                model_fair_prob: 55,
+                paired_arb_id: 'pair_1',
+                arb_kind: 'dutch_locked',
+              })
+            )
+          ) {
+            bad.push('locked-dutch-arb-should-hold');
+          }
+          return bad;
+        })(),
         expect: 'accept',
       },
     ];

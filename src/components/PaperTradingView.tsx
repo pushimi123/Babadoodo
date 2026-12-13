@@ -650,7 +650,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             <div>
               <dt className="text-slate-500">Entry / Exit Pricing</dt>
               <dd className="font-mono font-semibold text-slate-900">
-                Buy now at Ask (taker fee) · target or settlement exit
+                Maker Bid (0% fee) on calm/tight books, else Ask · active TP/SL (&lt;76%) or hold (≥76% / locked arb)
               </dd>
             </div>
             <div>
@@ -664,8 +664,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dt className="text-slate-500">Price & Spread Gate</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.price_range_cents[0]}¢–{portfolio.rules.price_range_cents[1]}¢ (≤
-                {portfolio.rules.max_spread_cents}¢) · buy-now lane: no price cap · favourite lane:
-                75¢–92¢, ≤3¢ spread, no edge or EV floor
+                {portfolio.rules.max_spread_cents}¢) · buy-now lane · favourite lane: 75¢–85¢, ≤3¢ spread
               </dd>
             </div>
             <div>
@@ -688,30 +687,19 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.value_lane_enabled === false
                   ? 'Off · no profitable replay setting'
-                  : `On · same ${portfolio.rules.arb_entry_floor_cents ?? 40}¢ gate · pick confidence ≥68% · holds to result`}
+                  : `On · ≥${portfolio.rules.arb_entry_floor_cents ?? 40}¢ · confidence ≥60% · TP/SL <76%, hold ≥76%`}
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Cross-Feed Arb Lane</dt>
+              <dt className="text-slate-500">Multi-Strategy Arb Lane</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.arb_lane_enabled === false
                   ? 'Off'
-                  : `On · ${portfolio.rules.arb_entry_floor_cents ?? 40}¢–${
+                  : `On · Dutching + 1-1 Set-3 Parity + Live Latency + Consensus · ${
+                      portfolio.rules.arb_entry_floor_cents ?? 40
+                    }¢–${
                       (portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[1]
-                    }¢ · model fair ≥${portfolio.rules.min_model_fair_prob ?? 50}% · edge cap ${
-                      portfolio.rules.arb_max_edge_cents ?? 20
-                    }¢ · ≤${portfolio.rules.arb_max_spread_cents ?? 3}¢ spread · ${
-                      (portfolio.rules.arb_exit_bands ?? [])
-                        .filter(
-                          (b) =>
-                            b.exit === 'maker' &&
-                            b.hi >= (portfolio.rules.arb_entry_floor_cents ?? 30) &&
-                            b.lo <=
-                              (portfolio.rules.arb_price_range_cents ?? [0, 100])[1]
-                        )
-                        .map((b) => `maker ${b.lo}–${b.hi}¢`)
-                        .join(', ') || 'hold to settlement'
-                    }`}
+                    }¢ · ≤${portfolio.rules.arb_max_spread_cents ?? 4}¢ spread cap`}
               </dd>
             </div>
             <div>
@@ -734,24 +722,24 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Any-Time Lane</dt>
+              <dt className="text-slate-500">Any-Time & Live Lane</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.anytime_enabled === false
                   ? 'Off'
-                  : `Surge · ${(portfolio.rules.anytime_price_bands ?? [[30, 65]])
+                  : `Surge & Live Win · ${(portfolio.rules.anytime_price_bands ?? [[40, 82]])
                       .map(([lo, hi]) => `${lo}–${hi}¢`)
                       .join(' / ')} · ≤${portfolio.rules.anytime_max_spread_cents ?? 4}¢ spread · ≥${
-                      portfolio.rules.anytime_min_ask_depth ?? 50
-                    } depth · ask edge ≤${portfolio.rules.anytime_max_ask_edge_cents ?? 15}¢`}
+                      portfolio.rules.anytime_min_ask_depth ?? 5
+                    } depth · live fair ≥68%`}
               </dd>
             </div>
             <div>
               <dt className="text-slate-500">Kalshi Taker Fee</dt>
-              <dd className="font-mono font-semibold text-slate-900">7%·p·(1-p) modeled</dd>
+              <dd className="font-mono font-semibold text-slate-900">7%·p·(1-p) modeled (0% Maker)</dd>
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the side a favourite (55% or more), a plain value pick must reach 68% model confidence, the model edge may not exceed 10¢, and there is no extra fair margin. The confidence gate is measured on 139 settled picks that join a finished feed match: the 60–67.9% band wins 59% and the 68% band wins 86%, so the value lane abstains under 68%. On the 70/30 holdout that is 82.6% at the 60% floor and 88.2% at 68% (23 and 17 picks). The edge cap stays at 10¢ because a wider gap is model error, not confidence. A 40¢+ fill on the arb or value lane holds to the match result, so its recorded win is the settled win. The surge lane keeps its 8¢ gap over the bid and its own 10¢ ask-edge cap. The arb lane is a price gap, not a model pick, so the confidence gate does not touch it. Set PAPER_MIN_PICK_CONFIDENCE=0 to turn the gate off.
+            Rules: plain directional picks enter at 40¢+ with ≥60% model confidence and take profit actively with stop-loss protection unless conviction is ≥76%, in the pre-match favourite lane, or a risk-free locked arbitrage pair (held to settlement). Live matches use Flashscore game/point/server Markov DP plus SETWINNER parity and permit calm resting Maker bids (0% fee) on tight books. Arbitrage spans two-sided locked dutching, deciding-set 1-1 parity locks, live feed latency arbs, and ATP/WTA/ITF/Team consensus (≥6¢ edge).
           </p>
           {portfolio?.gate_win_rate && (
             <p className="text-[11px] text-slate-600 leading-relaxed">
